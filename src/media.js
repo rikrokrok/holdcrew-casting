@@ -27,7 +27,11 @@ function localPath(key) {
 async function serveMedia(key, res) {
   const lp = localPath(key);
   if (lp && fs.existsSync(lp) && fs.statSync(lp).isFile()) {
-    res.set('Cache-Control', 'no-store');
+    // Keys are minted fresh (random suffix) on every replace — the bytes at a
+    // given key never change, so this is safe to cache hard. Previously
+    // no-store here forced a full re-fetch of every photo on every single
+    // board load, which is what made General Call feel slow to reload.
+    res.set('Cache-Control', 'public, max-age=31536000, immutable');
     res.type(CT[path.extname(lp).toLowerCase()] || 'application/octet-stream');
     fs.createReadStream(lp).on('error', () => res.destroy()).pipe(res);
     return;

@@ -50,7 +50,7 @@
     .cc-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; cursor: pointer; transition: border-color 0.12s, transform 0.08s; }
     .cc-card:hover { border-color: var(--subtle); }
     .cc-card:active { transform: scale(0.995); }
-    .cc-photo { position: relative; width: 100%; aspect-ratio: 3 / 4; background: var(--surface-raised); display: block; }
+    .cc-photo { position: relative; width: 100%; aspect-ratio: 3 / 4; background: var(--surface-raised); display: block; overflow: hidden; }
     .cc-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .cc-photo__video { position: absolute; left: 8px; bottom: 8px; }
     .cc-cam { position: absolute; top: 6px; right: 6px; border: none; background: rgba(0,0,0,0.55); color: #fff; font-size: 12px; line-height: 1; padding: 4px 6px; border-radius: 6px; cursor: pointer; opacity: 0; transition: opacity 0.12s; }
@@ -114,13 +114,22 @@
     .drawer { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); width: 100%; max-width: 560px; overflow: hidden; }
     .dr-top { display: flex; gap: 16px; padding: 18px; border-bottom: 1px solid var(--border); }
     .dr-photo { width: 132px; aspect-ratio: 3/4; border-radius: 8px; object-fit: cover; background: var(--surface-raised); flex-shrink: 0; display: block; }
-    .dr-photo-wrap { position: relative; width: 132px; flex-shrink: 0; cursor: pointer; border-radius: 8px; }
+    .dr-photo-wrap { position: relative; width: 132px; flex-shrink: 0; cursor: pointer; border-radius: 8px; overflow: hidden; }
     .dr-photo-wrap .dr-photo { width: 100%; }
     .dr-photo__edit { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; background: rgba(0,0,0,0.6); padding: 5px; border-radius: 0 0 8px 8px; opacity: 0; transition: opacity 0.12s; }
     .dr-photo-wrap:hover .dr-photo__edit, .dr-photo-wrap.is-empty .dr-photo__edit { opacity: 1; }
     .dr-photo-wrap.is-empty { outline: 1px dashed var(--dim); }
     .dr-photo-wrap.dz-over { outline: 2px dashed var(--amber); }
     .dr-photo-wrap.dz-over .dr-photo__edit { opacity: 1; background: rgba(245,166,35,0.85); color: #000; }
+    .dr-reposition-btn { position: absolute; top: 6px; right: 6px; border: none; background: rgba(0,0,0,0.55); color: #fff; font-size: 12px; line-height: 1; padding: 4px 6px; border-radius: 6px; cursor: pointer; opacity: 0; transition: opacity 0.12s; }
+    .dr-photo-wrap:hover .dr-reposition-btn { opacity: 1; }
+    .dr-photo-wrap.is-repositioning { cursor: grab; touch-action: none; }
+    .dr-photo-wrap.is-repositioning:active { cursor: grabbing; }
+    .dr-photo-wrap.is-repositioning .dr-photo { user-select: none; -webkit-user-drag: none; }
+    .dr-reposition-done { position: absolute; top: 6px; right: 6px; background: var(--amber); color: #000; border: none; border-radius: 6px; font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.05em; padding: 4px 10px; cursor: pointer; }
+    .dr-zoom-wrap { position: absolute; left: 6px; right: 6px; bottom: 6px; display: flex; align-items: center; gap: 5px; background: rgba(0,0,0,0.6); border-radius: 6px; padding: 4px 7px; cursor: default; }
+    .dr-zoom-wrap span { font-size: 10px; line-height: 1; }
+    .dr-zoom { flex: 1; height: 14px; accent-color: var(--amber); cursor: pointer; }
     .dr-head { flex: 1; min-width: 0; }
     .dr-name { font-family: var(--font-display); font-size: 30px; letter-spacing: 0.03em; color: var(--text); line-height: 0.95; }
     .dr-pronouns { font-family: var(--font-mono); font-size: 11px; color: var(--muted); margin: 3px 0 12px; }
@@ -588,6 +597,18 @@
       return `https://api.dicebear.com/7.x/avataaars/svg?seed=${seed}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf`;
     }
     const isPlaceholder = c => !(c && c.headshotKey);
+    // Custom framing (drag-to-reframe + zoom) — pan via object-position, zoom via
+    // a transform on top of it. framingStyle (pos+zoom) is only safe where the
+    // photo has an overflow:hidden wrapper (General Call card, drawer) since a
+    // scale transform can otherwise visually spill into neighboring elements;
+    // the smaller reused thumbnails (Selects/Booking/combo picker) use
+    // framingPosStyle — pan only, always safe, no wrapper needed.
+    function framingPosStyle(c) {
+      return `object-position:${(c && c.headshotPos) || '50% 50%'}`;
+    }
+    function framingStyle(c) {
+      return `${framingPosStyle(c)};transform:scale(${(c && c.headshotScale) || 1})`;
+    }
 
     async function loadBoard() {
       const el = document.getElementById('cast-body');
@@ -666,7 +687,7 @@
         : `<span class="vchip vchip--none">No tape</span>`;
       return `<div class="cc-card" onclick="openDrawer('${c.id}')">
         <div class="cc-photo ${isPlaceholder(c)?'is-empty':''}" ondragover="dzOver(event)" ondragleave="dzLeave(event)" ondrop="onPhotoDrop(event,'${c.id}')">
-          <img src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy">
+          <img src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy" style="${esc(framingStyle(c))}">
           ${c.number ? `<div class="cc-num">${esc(c.number)}</div>` : ''}
           <button class="cc-cam" title="Set headshot" onclick="event.stopPropagation();pickHeadshot('${c.id}')">📷</button>
           <div class="cc-photo__video">${video}</div>
@@ -875,7 +896,7 @@
       const pool = cands.filter(c => c.assignments && roleId in c.assignments && onSelects(c.assignments[roleId]));
       const tiles = pool.map(c => `
         <button class="cp-tile ${c.id===curId?'sel':''}" onclick="chooseSlot('${c.id}')">
-          <img class="cp-photo" src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy">
+          <img class="cp-photo" src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy" style="${esc(framingPosStyle(c))}">
           <span class="cp-name">${esc(c.name)}</span>
         </button>`).join('');
       const body = pool.length ? tiles
@@ -1030,7 +1051,7 @@
         ? `<span class="vchip" onclick="event.stopPropagation();openVideo('${c.id}')"><span class="vchip__play">▶</span>${nt > 1 ? nt + ' tapes' : 'Tape'}</span>`
         : `<span class="vchip vchip--none">No tape</span>`;
       return `<div class="sel-row" onclick="openDrawer('${c.id}')">
-        <img class="sel-thumb" src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy">
+        <img class="sel-thumb" src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy" style="${esc(framingPosStyle(c))}">
         <div class="sel-main">
           <div class="sel-name">${esc(c.name)}</div>
           <div class="sel-sub">${esc(c.agency || '')} ${video}</div>
@@ -1343,7 +1364,7 @@
           else if (p.rank === 'backup' && c.assignments[r.id] !== 'backup') badges.push('<span class="bk-badge b-backup">Backup</span>');
           badges.push(statusBadge(c.assignments[r.id]));
           return `<div class="bk-row ${p.disposition==='pass'?'passed':''}" onclick="openDrawer('${c.id}')">
-            <img class="bk-thumb" src="${esc(photoUrl(c))}" alt="" loading="lazy">
+            <img class="bk-thumb" src="${esc(photoUrl(c))}" alt="" loading="lazy" style="${esc(framingPosStyle(c))}">
             <div class="bk-who"><div class="bk-name">${esc(c.name)}</div><div class="bk-role">${esc(r.name)}</div></div>
             <div class="bk-mini">${mini}</div>
             <div class="bk-end">${badges.join('')}</div>
@@ -1358,6 +1379,7 @@
     }
 
     // ── candidate drawer (shared by both tabs) ──
+    let repositionId = null; // candidate currently in headshot-reframe mode (drawer only)
     function openDrawer(id) {
       const c = byId(id);
       if (!c) return;
@@ -1367,8 +1389,13 @@
     function closeDrawer(e) {
       if (e && e.target !== document.getElementById('dr-back')) return;
       document.getElementById('dr-back').classList.add('hidden');
+      repositionId = null;
       // Came here from a combo review? Reopen it (refreshed with the change).
       if (comboReviewReturn) { const id = comboReviewReturn; comboReviewReturn = null; openComboReview(id); }
+    }
+    function toggleReposition(candId) {
+      repositionId = (repositionId === candId) ? null : candId;
+      openDrawer(candId);
     }
     function drawerHtml(c) {
       const nt = (c.tapes || []).length;
@@ -1400,10 +1427,20 @@
 
       return `
         <div class="dr-top">
-          <div class="dr-photo-wrap ${isPlaceholder(c)?'is-empty':''}" onclick="pickHeadshot('${c.id}')" ondragover="dzOver(event)" ondragleave="dzLeave(event)" ondrop="onPhotoDrop(event,'${c.id}')" title="Click or drop an image to set the headshot">
-            <img class="dr-photo" src="${esc(photoUrl(c))}" alt="${esc(c.name)}">
-            <span class="dr-photo__edit">${isPlaceholder(c)?'Add photo':'Change'}</span>
-          </div>
+          ${repositionId === c.id
+            ? `<div class="dr-photo-wrap is-repositioning">
+                 <img id="dr-photo-img" class="dr-photo" src="${esc(photoUrl(c))}" alt="${esc(c.name)}" style="${esc(framingStyle(c))}" onpointerdown="startReposition(event,'${c.id}')">
+                 <div class="dr-zoom-wrap" onclick="event.stopPropagation()">
+                   <span>🔍</span>
+                   <input class="dr-zoom" type="range" min="1" max="3" step="0.05" value="${c.headshotScale || 1}" oninput="onZoomInput(event)" onchange="onZoomChange(event,'${c.id}')">
+                 </div>
+                 <button class="dr-reposition-done" onclick="event.stopPropagation();toggleReposition('${c.id}')">Done</button>
+               </div>`
+            : `<div class="dr-photo-wrap ${isPlaceholder(c)?'is-empty':''}" onclick="pickHeadshot('${c.id}')" ondragover="dzOver(event)" ondragleave="dzLeave(event)" ondrop="onPhotoDrop(event,'${c.id}')" title="Click or drop an image to set the headshot">
+                 <img class="dr-photo" src="${esc(photoUrl(c))}" alt="${esc(c.name)}" style="${esc(framingStyle(c))}">
+                 <span class="dr-photo__edit">${isPlaceholder(c)?'Add photo':'Change'}</span>
+                 ${!isPlaceholder(c) ? `<button class="dr-reposition-btn" onclick="event.stopPropagation();toggleReposition('${c.id}')" title="Adjust framing">⤢</button>` : ''}
+               </div>`}
           <div class="dr-head">
             <div style="display:flex;align-items:flex-start;">
               <div style="flex:1;min-width:0;">
@@ -1496,6 +1533,32 @@
       toastTimer = setTimeout(() => { el.className = 'cast-toast'; }, warn ? 6500 : 3500);
     }
 
+    // Downscale/compress client-side before upload — real phone photos are
+    // several MB at 4000px+, which is what made this feel slow (both the POST
+    // and the GET that redisplays it). Headshots never need more than ~1200px
+    // on the long edge for how they're shown here. Falls back to the original
+    // file if canvas encoding fails or doesn't actually shrink it.
+    async function compressImage(file, maxDim = 900, quality = 0.85) {
+      try {
+        const bitmap = await createImageBitmap(file);
+        let { width, height } = bitmap;
+        const scale = Math.min(1, maxDim / Math.max(width, height));
+        width = Math.max(1, Math.round(width * scale));
+        height = Math.max(1, Math.round(height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width; canvas.height = height;
+        canvas.getContext('2d').drawImage(bitmap, 0, 0, width, height);
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+        return (blob && blob.size < file.size) ? blob : file;
+      } catch (e) { return file; }
+    }
+    // Load the new photo in the background before swapping it in, so the card/
+    // drawer update looks instant instead of popping in later once the browser
+    // gets around to fetching it.
+    function preloadImage(src) {
+      return new Promise((resolve) => { const img = new Image(); img.onload = img.onerror = resolve; img.src = src; });
+    }
+
     // ── headshots: the photo IS the identifier, so real faces matter everywhere.
     // Upload the raw image body straight to Wasabi (drawer photo or drop on a card).
     async function uploadHeadshot(candId, file) {
@@ -1504,11 +1567,14 @@
       if (file.size > 20 * 1024 * 1024) { toast('Image is over 20 MB — pick a smaller one.', true); return; }
       toast('Uploading headshot…');
       try {
-        const r = await fetch(`/api/casting/candidates/${candId}/headshot`, { method: 'POST', headers: { 'Content-Type': file.type }, body: file });
+        const upload = await compressImage(file);
+        const r = await fetch(`/api/casting/candidates/${candId}/headshot`, { method: 'POST', headers: { 'Content-Type': upload.type || 'image/jpeg' }, body: upload });
         if (r.status === 401) { toLogin(); return; }
         if (!r.ok) throw new Error('http_' + r.status);
         const j = await r.json();
+        await preloadImage(`/api/casting/media?key=${encodeURIComponent(j.headshotKey)}`);
         c.headshotKey = j.headshotKey;
+        c.headshotPos = ''; // new photo — any prior framing no longer applies (server clears it too)
         c._hsv = Date.now();  // cache-bust the <img> after a replace
         if (!document.getElementById('dr-back').classList.contains('hidden')) openDrawer(candId);
         render();
@@ -1527,6 +1593,75 @@
       e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.remove('dz-over');
       const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
       if (f) uploadHeadshot(candId, f);
+    }
+
+    // ── headshot reframing: drag the photo within its fixed 3:4 frame to fix a
+    // center-crop that cut off a forehead/chin, without re-uploading. Stores a
+    // CSS object-position ("X% Y%") per candidate.
+    let posDrag = null;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    function parsePos(posStr) {
+      const [x, y] = (posStr || '50% 50%').split(' ').map((v) => parseFloat(v));
+      return { x: isNaN(x) ? 50 : x, y: isNaN(y) ? 50 : y };
+    }
+    function startReposition(e, candId) {
+      e.preventDefault();
+      const rect = e.currentTarget.getBoundingClientRect();
+      const { x, y } = parsePos(byId(candId)?.headshotPos);
+      posDrag = { candId, startX: e.clientX, startY: e.clientY, startPosX: x, startPosY: y, w: rect.width, h: rect.height, curX: x, curY: y };
+      document.addEventListener('pointermove', onRepositionMove);
+      document.addEventListener('pointerup', endReposition, { once: true });
+    }
+    function onRepositionMove(e) {
+      if (!posDrag) return;
+      const dx = e.clientX - posDrag.startX;
+      const dy = e.clientY - posDrag.startY;
+      // Dragging the photo right should reveal more of its left side, i.e. the
+      // focal point (object-position) moves left — hence the minus sign. w/h
+      // came from getBoundingClientRect on the (already transform:scale'd)
+      // element, so a screen-pixel drag maps to the right object-position delta
+      // without any extra scale correction here.
+      posDrag.curX = clamp(posDrag.startPosX - (dx / posDrag.w) * 100, 0, 100);
+      posDrag.curY = clamp(posDrag.startPosY - (dy / posDrag.h) * 100, 0, 100);
+      const img = document.getElementById('dr-photo-img');
+      if (img) img.style.objectPosition = `${posDrag.curX}% ${posDrag.curY}%`;
+    }
+    async function endReposition() {
+      document.removeEventListener('pointermove', onRepositionMove);
+      if (!posDrag) return;
+      const { candId, curX, curY } = posDrag;
+      posDrag = null;
+      const c = byId(candId); if (!c) return;
+      const pos = `${curX.toFixed(0)}% ${curY.toFixed(0)}%`;
+      if (pos === (c.headshotPos || '50% 50%')) return; // no actual drag — nothing to save
+      c.headshotPos = pos;
+      try {
+        await api.send('PUT', `/api/casting/candidates/${candId}`, { headshotPos: pos });
+        toast('Photo reframed.');
+      } catch (e) {
+        if (e.message === 'auth') return;
+        toast('Could not save the framing.', true);
+      }
+    }
+    // Zoom slider — live preview on every input tick, persisted once the user
+    // releases the slider (the 'change' event), same one-write-per-gesture
+    // pattern as the drag-to-reposition above.
+    function onZoomInput(e) {
+      const img = document.getElementById('dr-photo-img');
+      if (img) img.style.transform = `scale(${e.target.value})`;
+    }
+    async function onZoomChange(e, candId) {
+      const scale = clamp(parseFloat(e.target.value) || 1, 1, 3);
+      const c = byId(candId); if (!c) return;
+      if (scale === (c.headshotScale || 1)) return; // no actual change
+      c.headshotScale = scale;
+      try {
+        await api.send('PUT', `/api/casting/candidates/${candId}`, { headshotScale: scale });
+        toast('Photo reframed.');
+      } catch (e2) {
+        if (e2.message === 'auth') return;
+        toast('Could not save the framing.', true);
+      }
     }
 
     // ── tapes: self-serve upload of a candidate's take(s) ──

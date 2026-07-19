@@ -124,6 +124,19 @@ if (!db.prepare('PRAGMA table_info(casting_candidates)').all().some((c) => c.nam
   db.exec('ALTER TABLE casting_candidates ADD COLUMN number TEXT');
 }
 
+// Headshot framing — CSS object-position ("X% Y%") so a badly center-cropped
+// photo (object-fit:cover against a fixed 3:4 frame) can be reframed without
+// re-uploading. NULL = default center. Cleared whenever a new headshot is
+// uploaded (old framing doesn't apply to a new picture). Idempotent.
+if (!db.prepare('PRAGMA table_info(casting_candidates)').all().some((c) => c.name === 'headshot_pos')) {
+  db.exec('ALTER TABLE casting_candidates ADD COLUMN headshot_pos TEXT');
+}
+// Zoom, alongside the pan above (object-position handles pan, this drives a
+// CSS transform:scale on top). NULL/1 = no zoom. Same reset-on-new-upload rule.
+if (!db.prepare('PRAGMA table_info(casting_candidates)').all().some((c) => c.name === 'headshot_scale')) {
+  db.exec('ALTER TABLE casting_candidates ADD COLUMN headshot_scale REAL');
+}
+
 // General-Call shortlist — a role-independent flag so a candidate can be
 // shortlisted before (or without) a role assignment existing; the per-role
 // pipeline (casting_assignments) still owns shortlist-status once a role is

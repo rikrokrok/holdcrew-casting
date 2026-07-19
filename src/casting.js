@@ -16,6 +16,7 @@ const holdcrew = require('./holdcrew');
 const pipeline = require('./pipeline');
 const { mediaKey } = require('./tenant');
 const { serveMedia, writeBuffer, writeFromFile, removeLocal } = require('./media');
+const { optimizeImage } = require('./imaging');
 const { projectId, roleId, candidateId, assignmentId, mediaId, comboId, comboSlotId, rand } = require('./ids');
 
 const router = express.Router();
@@ -83,6 +84,8 @@ function toCand(row) {
     usageFee: row.usage_fee || '',
     usageTerms: row.usage_terms || '',
     headshotKey: row.headshot_key || null,
+    headshotPos: row.headshot_pos || '',
+    headshotScale: row.headshot_scale != null ? Number(row.headshot_scale) : 1,
     tapes: [],                 // filled by the board from casting_media
     source: row.source || null,
     generalShortlist: !!row.general_shortlist_at,
@@ -130,6 +133,8 @@ function fromBody(body) {
   }
   set('note', body.note);
   set('headshot_key', body.headshotKey);
+  set('headshot_pos', body.headshotPos);
+  set('headshot_scale', body.headshotScale);
   set('tape_key', body.tapeKey);
   set('source', body.source);
   set('ext_ref', body.extRef);
@@ -198,14 +203,23 @@ router.post('/candidates/:id/headshot', rawImage, async (req, res) => {
   if (!cand) return res.status(404).json({ error: 'candidate_not_found' });
   const buf = req.body;
   if (!Buffer.isBuffer(buf) || !buf.length) return res.status(400).json({ error: 'empty_body' });
-  const ct = (req.headers['content-type'] || 'image/jpeg').toLowerCase().split(';')[0];
-  const ext = ct.endsWith('png') ? 'png' : ct.endsWith('webp') ? 'webp' : ct.endsWith('gif') ? 'gif' : 'jpg';
+  // Server-side optimize on every path (not just the browser's own client-side
+  // compression) — catches bulk import / any future caller that skips the UI.
+  // Falls back to the raw upload if the buffer isn't a decodable image sharp
+  // supports, so an upload never hard-fails on this.
+  let outBuf = buf, ext = 'jpg';
+  try {
+    outBuf = await optimizeImage(buf);
+  } catch (e) {
+    const ct = (req.headers['content-type'] || 'image/jpeg').toLowerCase().split(';')[0];
+    ext = ct.endsWith('png') ? 'png' : ct.endsWith('webp') ? 'webp' : ct.endsWith('gif') ? 'gif' : 'jpg';
+  }
   const project = db.prepare('SELECT job FROM casting_projects WHERE id = ?').get(cand.project_id);
   const key = mediaKey(t, project.job, cand.id, `headshot-${rand(6)}.${ext}`);
   try {
-    writeBuffer(key, buf);
+    writeBuffer(key, outBuf);
     if (cand.headshot_key && cand.headshot_key !== key) removeLocal(cand.headshot_key);
-    db.prepare("UPDATE casting_candidates SET headshot_key = ?, updated_at = datetime('now') WHERE id = ?").run(key, cand.id);
+    db.prepare("UPDATE casting_candidates SET headshot_key = ?, headshot_pos = NULL, headshot_scale = NULL, updated_at = datetime('now') WHERE id = ?").run(key, cand.id);
     res.status(201).json({ ok: true, headshotKey: key });
   } catch (e) {
     res.status(500).json({ error: 'upload_failed', detail: e.message });
