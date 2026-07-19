@@ -124,6 +124,14 @@ if (!db.prepare('PRAGMA table_info(casting_candidates)').all().some((c) => c.nam
   db.exec('ALTER TABLE casting_candidates ADD COLUMN number TEXT');
 }
 
+// General-Call shortlist — a role-independent flag so a candidate can be
+// shortlisted before (or without) a role assignment existing; the per-role
+// pipeline (casting_assignments) still owns shortlist-status once a role is
+// picked. TEXT timestamp, NULL = not shortlisted. Idempotent.
+if (!db.prepare('PRAGMA table_info(casting_candidates)').all().some((c) => c.name === 'general_shortlist_at')) {
+  db.exec('ALTER TABLE casting_candidates ADD COLUMN general_shortlist_at TEXT');
+}
+
 // Usage / buyout / fees — captured at booking, feed HoldCrew Talent (session &
 // usage costs). Placeholder for now (editable + persisted; ride along at Book via
 // v3-talent-save's sessionCost/usageCost columns). Idempotent.

@@ -69,6 +69,8 @@
     .cc-rolesel:focus { outline: none; border-color: var(--amber); }
     .cc-sl { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase; color: #000; background: var(--amber); border: 1px solid var(--amber); border-radius: 999px; padding: 4px 12px; cursor: pointer; font-weight: 600; }
     .cc-sl:hover { background: #e09520; }
+    .cc-sl--on { color: var(--subtle); background: none; border-color: var(--border); font-weight: 400; }
+    .cc-sl--on:hover { background: none; border-color: var(--amber); color: var(--amber); }
     .cc-rolename { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--amber); }
     .cc-norole { font-family: var(--font-mono); font-size: 9.5px; color: var(--muted); font-style: italic; }
     .cc-noroles { font-family: var(--font-mono); font-size: 9px; color: var(--muted); font-style: italic; }
@@ -638,18 +640,26 @@
     }
     function generalCard(c) {
       const pr = primaryAssignment(c);
-      // Role shown as text; assign/change happens in the drawer (tap the card).
-      // The one quick action on the card is Shortlist.
-      let roleCtrl;
-      if (pr) {
-        const rn = (roleById(pr.roleId) || {}).name || '—';
-        roleCtrl = `<span class="cc-rolename">${esc(rn)}</span>` +
-          (pr.status === 'submitted'
-            ? `<button class="cc-sl" onclick="event.stopPropagation();shortlist('${c.id}')">Shortlist</button>`
-            : statusBadge(pr.status));
+      // Role shown as text (assign/change happens in the drawer). Shortlisting is
+      // the ONE quick action on the card, and it's the SAME control either way —
+      // role has nothing to do with whether someone can be shortlisted, only with
+      // which mechanism records it under the hood (a role's assignment status vs.
+      // the role-independent flag). Further pipeline stages (Recco/Approved/
+      // Booked/Confirmed/Backup/Callback/Pass) still show their own distinct badge
+      // since those carry more information than plain "shortlisted".
+      const roleLabel = pr
+        ? `<span class="cc-rolename">${esc((roleById(pr.roleId) || {}).name || '—')}</span>`
+        : `<span class="cc-norole">No role — tap to assign</span>`;
+      let slControl;
+      if (pr && pr.status !== 'submitted' && pr.status !== 'shortlist') {
+        slControl = statusBadge(pr.status); // further along than shortlist — show the real stage
       } else {
-        roleCtrl = `<span class="cc-norole">No role — tap to assign</span>`;
+        const on = pr ? pr.status === 'shortlist' : !!c.generalShortlist;
+        slControl = on
+          ? `<button class="cc-sl cc-sl--on" onclick="event.stopPropagation();unshortlist('${c.id}')">✓ Shortlisted</button>`
+          : `<button class="cc-sl" onclick="event.stopPropagation();doShortlist('${c.id}')">Shortlist</button>`;
       }
+      const roleCtrl = roleLabel + slControl;
       const nt = (c.tapes || []).length;
       const video = nt
         ? `<span class="vchip" onclick="event.stopPropagation();openVideo('${c.id}')"><span class="vchip__play">▶</span>${nt > 1 ? nt + ' tapes' : 'Tape'}</span>`
@@ -689,17 +699,43 @@
         alert('Could not update the role.');
       }
     }
-    // One-tap: promote an actor from 'submitted' onto the Selects board.
-    async function shortlist(id) {
+    // One-tap shortlist toggle — the SAME action for every candidate. If they
+    // have a role, it promotes that role's assignment from 'submitted' onto the
+    // Selects board; if not, it sets the role-independent flag. Either way the
+    // card shows the identical button/checkmark; the routing is invisible to the user.
+    async function doShortlist(id) {
       const c = byId(id); if (!c) return;
-      const cur = primaryAssignment(c); if (!cur) return;
+      const cur = primaryAssignment(c);
       try {
-        const res = await api.send('PUT', '/api/casting/assignments', { candidateId: id, roleId: cur.roleId, status: 'shortlist' });
-        c.assignments[cur.roleId] = (res && res.status) || 'shortlist';
+        if (cur) {
+          const res = await api.send('PUT', '/api/casting/assignments', { candidateId: id, roleId: cur.roleId, status: 'shortlist' });
+          c.assignments[cur.roleId] = (res && res.status) || 'shortlist';
+        } else {
+          const res = await api.send('POST', `/api/casting/candidates/${id}/shortlist`);
+          c.generalShortlist = !!(res && res.generalShortlist);
+        }
         render();
       } catch (e) {
         if (e.message === 'auth') return;
         alert('Could not shortlist.');
+      }
+    }
+    // Tap a "✓ Shortlisted" control to undo it — same symmetry as doShortlist.
+    async function unshortlist(id) {
+      const c = byId(id); if (!c) return;
+      const cur = primaryAssignment(c);
+      try {
+        if (cur) {
+          const res = await api.send('PUT', '/api/casting/assignments', { candidateId: id, roleId: cur.roleId, status: 'submitted' });
+          c.assignments[cur.roleId] = (res && res.status) || 'submitted';
+        } else {
+          const res = await api.send('DELETE', `/api/casting/candidates/${id}/shortlist`);
+          c.generalShortlist = !!(res && res.generalShortlist);
+        }
+        render();
+      } catch (e) {
+        if (e.message === 'auth') return;
+        alert('Could not update shortlist.');
       }
     }
 

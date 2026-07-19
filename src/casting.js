@@ -85,6 +85,7 @@ function toCand(row) {
     headshotKey: row.headshot_key || null,
     tapes: [],                 // filled by the board from casting_media
     source: row.source || null,
+    generalShortlist: !!row.general_shortlist_at,
   };
 }
 
@@ -325,6 +326,21 @@ router.delete('/candidates/:id', (req, res) => {
   if (!row) return res.status(404).json({ error: 'candidate_not_found' });
   db.prepare('DELETE FROM casting_candidates WHERE id = ?').run(row.id); // assignments cascade
   res.status(204).end();
+});
+
+// General-Call shortlist — role-independent, so an actor can be shortlisted
+// before any role is assigned. Set/clear only (idempotent either way).
+router.post('/candidates/:id/shortlist', (req, res) => {
+  const row = qCand.get(req.params.id, eff(req));
+  if (!row) return res.status(404).json({ error: 'candidate_not_found' });
+  db.prepare("UPDATE casting_candidates SET general_shortlist_at = datetime('now'), updated_at = datetime('now') WHERE id = ?").run(row.id);
+  res.json({ ok: true, generalShortlist: true });
+});
+router.delete('/candidates/:id/shortlist', (req, res) => {
+  const row = qCand.get(req.params.id, eff(req));
+  if (!row) return res.status(404).json({ error: 'candidate_not_found' });
+  db.prepare("UPDATE casting_candidates SET general_shortlist_at = NULL, updated_at = datetime('now') WHERE id = ?").run(row.id);
+  res.json({ ok: true, generalShortlist: false });
 });
 
 // ── Assignments (candidate x role + status) ──────────────────────────────────
