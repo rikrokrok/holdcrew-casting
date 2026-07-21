@@ -2060,9 +2060,12 @@
       const inner = document.getElementById('lb-inner');
       const tapes = c.tapes || [];
       if (lbMode === 'photo') {
+        const takesRow = tapes.length
+          ? `<div class="lb-takes">${tapes.map((tp, i) => `<button class="lb-take" onclick="setTake(${i})">▶ ${esc(tp.label || (tapes.length > 1 ? 'Take ' + (i + 1) : 'Tape'))}</button>`).join('')}</div>`
+          : '';
         inner.innerHTML = `<div class="lb-photoframe" onclick="${tapes.length ? 'lbToVideo()' : ''}" title="${tapes.length ? 'Play tape (⏎)' : ''}">
             <img src="${esc(photoUrl(c))}" alt="${esc(c.name)}" style="${esc(framingPosStyle(c))}">
-          </div>${lbCaption(c)}${lbHints(c)}`;
+          </div>${lbCaption(c)}${takesRow}${lbHints(c)}`;
         // preload the neighbours so arrow-scanning never waits on the network
         const i = cands.findIndex(x => x.id === c.id);
         [1, -1].forEach(d => { const n = cands[(i + d + cands.length) % cands.length]; if (n) { const im = new Image(); im.src = photoUrl(n); } });
