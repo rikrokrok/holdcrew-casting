@@ -357,6 +357,13 @@ Wasabi via short-lived presigned URLs.
 - Client presentation = **passive** photo+name+tape, Select-tier only.
 - **Slim:** build from the reels playbook; no premature shared-library extraction.
 
+## CD-side system (Mann pilot)
+Design in **`docs/cd-system.md`** (2026-07-21): the casting app as the receiver for a
+casting-house-facing seam — Phase 0 concierge import of a real Mann session → Phase 1 `mann`
+casting-house tenant + Claude-extraction import wizard → Phase 2 "send to production"
+cross-tenant handoff → Phase 3 session-day capture (only if pulled). Supersedes
+`holdcrew/docs/casting-translator.md`.
+
 ## Open questions
 - Tape transcode-to-spec vs store-as-is (decide at media slice).
 - Shared-registry concrete shape + how casting tenants reconcile with HoldCrew companies vs Reels
