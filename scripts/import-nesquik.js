@@ -5,7 +5,7 @@
 // runsheet .docx + a director "OK" .docx + number-named video folders + scanned
 // headshot PDFs. This is the template for "numbered / hand-run session" imports.
 //
-//   node scripts/import-nesquik.js [--dry] [--no-video] [--no-headshots]
+//   node scripts/import-nesquik.js [--tenant=test] [--job=NESQUIK] [--dry] [--no-video] [--no-headshots]
 //
 // Identity comes from the RUNSHEET (name/agency/email/phone/REQUEST/MINOR, keyed by
 // slate number). Role + tapes come from the VIDEO FOLDERS (folder = role, file number
@@ -26,8 +26,12 @@ const DRY = flags.has('--dry');
 const NO_VIDEO = flags.has('--no-video');
 const NO_HEADSHOTS = flags.has('--no-headshots');
 
-const TENANT = 'test';
-const JOB = 'NESQUIK';
+const argOf = (name, dflt) => {
+  const a = process.argv.slice(2).find((x) => x.startsWith(`--${name}=`));
+  return a ? a.slice(name.length + 3) : dflt;
+};
+const TENANT = argOf('tenant', 'test');
+const JOB = argOf('job', 'NESQUIK');
 const SRC = '/uploads/casting-upload';
 const RUNSHEET = path.join(SRC, 'RUNSHEET & HEADSHEETS', 'RUNSHEET.docx');
 const OKDOC = path.join(SRC, 'NESQUIK Casting.docx');
