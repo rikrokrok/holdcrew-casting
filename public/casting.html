@@ -97,7 +97,7 @@
     .sel-row { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border-inner); cursor: pointer; }
     .sel-row:last-child { border-bottom: none; }
     .sel-row:hover { background: var(--surface-mid); }
-    .sel-thumb { width: 46px; height: 58px; border-radius: 6px; object-fit: cover; background: var(--surface-raised); flex-shrink: 0; cursor: pointer; }
+    .sel-thumb { width: 84px; height: 105px; border-radius: 8px; object-fit: cover; background: var(--surface-raised); flex-shrink: 0; cursor: pointer; }
     .sel-main { flex: 1; min-width: 0; }
     .sel-name { font-size: 14px; color: var(--text); font-weight: 500; }
     .sel-sub { font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -486,8 +486,13 @@
     .lb-take:hover { color: var(--text); border-color: var(--subtle); }
     .lb-take.on { color: #000; background: var(--amber); border-color: var(--amber); font-weight: 600; }
     /* review mode (face scan) */
-    .lb-photoframe { width: 100%; height: 74vh; background: #000; border: 1px solid var(--border); border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; }
+    .lb-photoframe { position: relative; width: 100%; height: 74vh; background: #000; border: 1px solid var(--border); border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; }
     .lb-photoframe img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    /* play affordance lives in the corner, not on the face (a full-frame headshot
+       would put a centered button right on the nose) */
+    .lb-playover { position: absolute; right: 14px; bottom: 14px; pointer-events: none; }
+    .lb-playover span { width: 44px; height: 44px; border-radius: 50%; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.25); display: flex; align-items: center; justify-content: center; font-size: 15px; color: rgba(255,255,255,0.85); padding-left: 3px; transition: background 0.12s, color 0.12s, border-color 0.12s; }
+    .lb-photoframe:hover .lb-playover span { background: var(--amber); border-color: var(--amber); color: #000; }
     .lb-flag { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; font-weight: 700; padding: 2px 7px; border-radius: 3px; vertical-align: 1px; margin-left: 6px; }
     .lb-flag--req { background: var(--amber); color: #000; }
     .lb-flag--minor { background: #5bbfb5; color: #000; }
@@ -1083,15 +1088,19 @@
       openComboReview(comboId); render();
       toast(warn ? `${verb}: ${ok} done, ${warn} with a Job Log issue — retry.` : `${verb} — ${ok} updated.`, warn > 0);
     }
-    function roleSection(r) {
-      // Selects board = shortlisted+ (candidates still at 'submitted' stay in the
-      // General Call until they're shortlisted). Backups (rank=backup) are relegated
-      // selects, so split them onto a sub-bench below the primary contenders.
+    // Selects board = shortlisted+ (candidates still at 'submitted' stay in the
+    // General Call until they're shortlisted). Backups (rank=backup) are relegated
+    // selects, so split them onto a sub-bench below the primary contenders.
+    // roleContenders is the ONE source of that grouping/order — roleSection renders
+    // it and the review lightbox scans it, so arrows always match the visible order.
+    function roleContenders(r) {
       const byStatus = (a, b) => (STATUS[a.assignments[r.id]].order - STATUS[b.assignments[r.id]].order) || a.name.localeCompare(b.name);
       const all = cands.filter(c => c.assignments && r.id in c.assignments && onSelects(c.assignments[r.id]));
       const isBackup = c => pipeFor(c, r.id).rank === 'backup';
-      const primaries = all.filter(c => !isBackup(c)).sort(byStatus);
-      const backups = all.filter(isBackup).sort(byStatus);
+      return { all, primaries: all.filter(c => !isBackup(c)).sort(byStatus), backups: all.filter(isBackup).sort(byStatus) };
+    }
+    function roleSection(r) {
+      const { all, primaries, backups } = roleContenders(r);
       const collapsed = collapsedRoles.has(r.id);
       const nSel = all.filter(c => ['select','booked'].includes(c.assignments[r.id])).length;
       const rows = all.length
@@ -2006,25 +2015,45 @@
     // One overlay, two modes ('photo' | 'video'); arrows always land on the next
     // face (scan rhythm beats staying in video). Nav order = the visible grid
     // order (cands).
-    let lbCand = null, lbIdx = 0, lbMode = 'video';
+    let lbCand = null, lbIdx = 0, lbMode = 'video', lbListIds = null;
+    // Scan order follows the view you opened from: Selects/Booking = the role-grouped
+    // contender order (so arrows walk the cast, not the whole general call);
+    // General Call = the grid order. Captured at open so it stays stable mid-scan.
+    function reviewListIds() {
+      if (activeTab === 'selects' || activeTab === 'booking') {
+        const seen = new Set(); const out = [];
+        for (const r of roles) {
+          const { primaries, backups } = roleContenders(r);
+          for (const c of primaries.concat(backups)) if (!seen.has(c.id)) { seen.add(c.id); out.push(c.id); }
+        }
+        if (out.length) return out;
+      }
+      return cands.map(c => c.id);
+    }
+    function lbIds() {
+      const ids = (lbListIds && lbListIds.length) ? lbListIds : cands.map(c => c.id);
+      return ids.indexOf(lbCand.id) >= 0 ? ids : cands.map(c => c.id);
+    }
     function openReview(id) {
       const c = byId(id); if (!c) return;
-      lbCand = c; lbIdx = 0; lbMode = 'photo';
+      lbCand = c; lbIdx = 0; lbMode = 'photo'; lbListIds = reviewListIds();
       renderLightbox();
       document.getElementById('lightbox').classList.remove('hidden');
     }
     function openVideo(id, startIdx) {
       const c = byId(id); if (!c) return;
-      lbCand = c; lbIdx = startIdx || 0; lbMode = 'video';
+      lbCand = c; lbIdx = startIdx || 0; lbMode = 'video'; lbListIds = reviewListIds();
       renderLightbox();
       document.getElementById('lightbox').classList.remove('hidden');
     }
     function setTake(i) { lbIdx = i; lbMode = 'video'; renderLightbox(); }
     function lbNav(dir) {
-      if (!lbCand || !cands.length) return;
-      const i = cands.findIndex(c => c.id === lbCand.id);
-      lbCand = cands[(i + dir + cands.length) % cands.length];
-      lbIdx = 0; lbMode = 'photo'; // arrows = back to face scanning
+      if (!lbCand) return;
+      const ids = lbIds(); if (!ids.length) return;
+      const i = ids.indexOf(lbCand.id);
+      const next = byId(ids[(i + dir + ids.length) % ids.length]);
+      if (!next) return;
+      lbCand = next; lbIdx = 0; lbMode = 'photo'; // arrows = back to face scanning
       renderLightbox();
     }
     function lbShortlistable(c) {
@@ -2050,10 +2079,11 @@
       return `<div class="lb-cap">${esc(c.name)}${c.number ? ` · #${esc(c.number)}` : ''}${c.agency ? ` · ${esc(c.agency)}` : ''}${role}${extra || ''}${flags}${sl}</div>`;
     }
     function lbHints(c) {
-      const pos = cands.findIndex(x => x.id === c.id);
+      const ids = lbIds();
+      const pos = ids.indexOf(c.id);
       const tape = (c.tapes || []).length ? '<span><b>⏎</b> tape</span>' : '<span>no tape</span>';
       const back = lbMode === 'video' ? '<span><b>↑</b> photo</span>' : '';
-      return `<div class="lb-hints"><span><b>← →</b> scan</span>${lbMode === 'photo' ? tape : back}<span><b>S</b> shortlist</span><span><b>esc</b> close</span><span>${pos + 1} / ${cands.length}</span></div>`;
+      return `<div class="lb-hints"><span><b>← →</b> scan</span>${lbMode === 'photo' ? tape : back}<span><b>S</b> shortlist</span><span><b>esc</b> close</span><span>${pos + 1} / ${ids.length}</span></div>`;
     }
     function renderLightbox() {
       const c = lbCand; if (!c) return;
@@ -2065,10 +2095,11 @@
           : '';
         inner.innerHTML = `<div class="lb-photoframe" onclick="${tapes.length ? 'lbToVideo()' : ''}" title="${tapes.length ? 'Play tape (⏎)' : ''}">
             <img src="${esc(photoUrl(c))}" alt="${esc(c.name)}" style="${esc(framingPosStyle(c))}">
+            ${tapes.length ? '<div class="lb-playover"><span>▶</span></div>' : ''}
           </div>${lbCaption(c)}${takesRow}${lbHints(c)}`;
         // preload the neighbours so arrow-scanning never waits on the network
-        const i = cands.findIndex(x => x.id === c.id);
-        [1, -1].forEach(d => { const n = cands[(i + d + cands.length) % cands.length]; if (n) { const im = new Image(); im.src = photoUrl(n); } });
+        const ids = lbIds(); const i = ids.indexOf(c.id);
+        [1, -1].forEach(d => { const n = byId(ids[(i + d + ids.length) % ids.length]); if (n) { const im = new Image(); im.src = photoUrl(n); } });
         return;
       }
       if (!tapes.length) {
@@ -2089,8 +2120,12 @@
     function lbToVideo() { if ((lbCand.tapes || []).length) { lbMode = 'video'; renderLightbox(); } }
     function lbToPhoto() { lbMode = 'photo'; renderLightbox(); }
     function closeVideo(e) {
-      if (e && e.target.tagName === 'VIDEO') return;
-      if (e && e.target.closest('.lb-inner') && !e.target.classList.contains('lb-close')) return;
+      // Backdrop-only close: a click counts as "close" ONLY when it lands on the
+      // backdrop itself. Checking closest('.lb-inner') breaks when the clicked
+      // control (take pill, photo frame) re-renders the lightbox — the node is
+      // detached by the time the event bubbles here, closest() finds nothing, and
+      // the window closed instead of playing (Eric hit this on the photo's Tape pill).
+      if (e && e.target !== e.currentTarget && !(e.target.classList && e.target.classList.contains('lb-close'))) return;
       const lb = document.getElementById('lightbox');
       lb.classList.add('hidden');
       lb.querySelector('video')?.pause();
