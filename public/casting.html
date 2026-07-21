@@ -395,6 +395,8 @@
     .cr-photo { width: 56px; height: 70px; object-fit: cover; border-radius: 6px; background: var(--surface-raised); flex-shrink: 0; }
     .cr-info { min-width: 0; flex: 1; }
     .cr-role { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber); }
+    .cr-roleselect { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber); background: var(--surface-raised); border: 1px solid var(--border); border-radius: 5px; padding: 2px 4px; cursor: pointer; max-width: 200px; }
+    .cr-roleselect:hover { border-color: var(--amber-dim); }
     .cr-char { color: var(--subtle); }
     .cr-name { font-family: var(--font-display); font-size: 19px; letter-spacing: 0.03em; color: var(--text); }
     .cr-meta { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 10.5px; color: var(--subtle); margin-top: 2px; }
@@ -981,6 +983,14 @@
       try { const r = await api.send('DELETE', `/api/casting/combos/${cbId}/members/${memberId}`); Object.assign(cb, r); render(); }
       catch (e) { if (e.message==='auth') return; alert('Could not remove.'); }
     }
+    async function setMemberRole(cbId, memberId, roleId) {
+      const cb = comboById(cbId); if (!cb) return;
+      try {
+        const r = await api.send('PUT', `/api/casting/combos/${cbId}/members/${memberId}`, { roleId: roleId || null });
+        Object.assign(cb, r); render();
+        if (!document.getElementById('combo-review-back').classList.contains('hidden')) openComboReview(cbId);
+      } catch (e) { if (e.message==='auth') return; alert('Could not change the role.'); }
+    }
 
     // Member picker — one window, EVERYONE in it: each role's contenders grouped,
     // then everyone else from the general call. Tap to add, tap again to remove;
@@ -1085,11 +1095,16 @@
         const tape = nt ? `<button class="cr-tape" onclick="event.stopPropagation();openVideo('${c.id}')">▶ ${nt > 1 ? nt + ' tapes' : 'Tape'}</button>` : '';
         const effR = memberEffRole(m, c);
         const st = effR ? (c.assignments || {})[effR] : null;
-        const roleLabel = r ? `${esc(r.name)}${r.character ? ` · <span class="cr-char">${esc(r.character)}</span>` : ''}` : '<span class="cr-char">—</span>';
+        // Role is editable in place — a member can be retagged to any role (or none)
+        // without leaving the window.
+        const roleSel = `<select class="cr-roleselect" title="Change this member's role" onclick="event.stopPropagation()" onchange="setMemberRole('${cb.id}','${m.id}',this.value)">
+            <option value=""${r ? '' : ' selected'}>— no role —</option>
+            ${roles.map(x => `<option value="${x.id}"${r && r.id === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}
+          </select>`;
         return `<div class="cr-slot cr-slot--pick" onclick="openReview('${c.id}')" title="${esc(c.name)}">
           <img class="cr-photo" src="${esc(photoUrl(c))}" alt="${esc(c.name)}">
           <div class="cr-info">
-            <div class="cr-role">${roleLabel}</div>
+            <div class="cr-role">${roleSel}${r && r.character ? ` <span class="cr-char">${esc(r.character)}</span>` : ''}</div>
             <div class="cr-name">${esc(c.name)} ${flagPills(c).join('')}</div>
             <div class="cr-meta">${esc(c.agency || '')} ${tape} ${st ? `<span class="cr-statustap" title="Change status" onclick="event.stopPropagation();comboMemberStatus('${c.id}','${cb.id}')">${statusBadge(st)}</span>` : ''}</div>
           </div>

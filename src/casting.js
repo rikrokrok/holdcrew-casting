@@ -689,6 +689,22 @@ router.post('/combos/:id/members', (req, res) => {
   res.json(toCombo(combo));
 });
 
+// Retag a member's role (roleId null/'' = clear the tag).
+router.put('/combos/:id/members/:memberId', (req, res) => {
+  const t = eff(req);
+  const combo = qCombo.get(req.params.id, t);
+  if (!combo) return res.status(404).json({ error: 'combo_not_found' });
+  const m = db.prepare('SELECT id FROM casting_combo_members WHERE id = ? AND combo_id = ?').get(req.params.memberId, combo.id);
+  if (!m) return res.status(404).json({ error: 'member_not_found' });
+  let rid = req.body?.roleId ? String(req.body.roleId) : null;
+  if (rid) {
+    const role = qRole.get(rid, t);
+    if (!role || role.project_id !== combo.project_id) return res.status(404).json({ error: 'role_not_found' });
+  }
+  db.prepare('UPDATE casting_combo_members SET role_id = ? WHERE id = ?').run(rid, m.id);
+  res.json(toCombo(combo));
+});
+
 // Remove a member.
 router.delete('/combos/:id/members/:memberId', (req, res) => {
   const t = eff(req);
