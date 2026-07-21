@@ -78,8 +78,18 @@
     /* ── SELECTS (role-based) ── */
     .roles-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.1rem; }
     .roles-bar__label { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
-    .role-pill { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.04em; color: var(--text); background: var(--surface-raised); border: 1px solid var(--border); border-radius: 999px; padding: 5px 11px; }
+    .role-pill { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.04em; color: var(--text); background: var(--surface-raised); border: 1px solid var(--border); border-radius: 999px; padding: 5px 11px; cursor: pointer; }
+    .role-pill:hover { border-color: var(--amber); }
     .role-pill b { color: var(--amber); font-weight: 600; }
+    .role-pill .rp-n { color: var(--muted); margin-left: 4px; }
+    /* role bench — the shortlisted for one role, as a face wall */
+    .rb-modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); width: min(760px, 94vw); max-height: 86vh; overflow-y: auto; }
+    .rb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; padding: 16px; }
+    .rb-tile { background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 8px 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+    .rb-tile:hover { border-color: var(--amber); }
+    .rb-photo { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 6px; background: var(--surface-raised); }
+    .rb-name { font-family: var(--font-mono); font-size: 10.5px; color: var(--text); text-align: center; line-height: 1.25; word-break: break-word; }
+    .rb-sub { grid-column: 1 / -1; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--subtle); padding-top: 4px; border-top: 1px solid var(--border-inner); }
     .add-role-btn { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.06em; color: var(--subtle); background: none; border: 1px dashed var(--border); border-radius: 999px; padding: 5px 11px; cursor: pointer; }
     .add-role-btn:hover { color: var(--amber); border-color: var(--amber); }
 
@@ -553,6 +563,11 @@
     <div class="drawer" id="drawer" onclick="event.stopPropagation()"></div>
   </div>
 
+  <!-- role bench (roles-bar pill → that role's shortlisted) -->
+  <div class="modal-back hidden" id="rb-back" onclick="closeRoleBench(event)">
+    <div class="rb-modal" id="rb-modal" onclick="event.stopPropagation()"></div>
+  </div>
+
   <!-- combo slot photo picker -->
   <div class="modal-back hidden" id="cp-back" onclick="closeSlotPicker(event)">
     <div class="cp-modal" id="cp-modal" onclick="event.stopPropagation()"></div>
@@ -834,7 +849,10 @@
     // ── SELECTS (role-based) ──
     const collapsedRoles = new Set();
     function selectsView() {
-      const pills = roles.map(r => `<span class="role-pill"><b>${esc(r.name)}</b> · ${esc(r.character || '')}</span>`).join('');
+      const pills = roles.map(r => {
+        const n = roleContenders(r).all.length;
+        return `<button class="role-pill" onclick="openRoleBench('${r.id}')" title="See everyone shortlisted for ${esc(r.name)}"><b>${esc(r.name)}</b> · ${esc(r.character || '')}<span class="rp-n">${n}</span></button>`;
+      }).join('');
       let html = `<div class="roles-bar">
         <span class="roles-bar__label">Roles</span>
         ${pills}
@@ -1144,6 +1162,35 @@
     function toggleRole(id) {
       if (collapsedRoles.has(id)) collapsedRoles.delete(id); else collapsedRoles.add(id);
       render();
+    }
+    // ── ROLE BENCH: a roles-bar pill opens that role's shortlisted as a face wall.
+    // Tapping a face opens the review scoped to THIS role, so arrows scan only
+    // this role's contenders; Esc drops you back onto the bench.
+    function openRoleBench(roleId) {
+      const r = roleById(roleId); if (!r) return;
+      const { primaries, backups } = roleContenders(r);
+      const tile = c => `
+        <button class="rb-tile" onclick="openReview('${c.id}','${r.id}')">
+          <img class="rb-photo" src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy" style="${esc(framingPosStyle(c))}">
+          <span class="rb-name">${esc(c.name)} ${flagPills(c).join('')}</span>
+          ${statusBadge(c.assignments[r.id])}
+        </button>`;
+      const body = (primaries.length || backups.length)
+        ? primaries.map(tile).join('')
+          + (backups.length ? `<div class="rb-sub">Backups</div>` + backups.map(tile).join('') : '')
+        : `<div class="cp-empty">No one shortlisted for ${esc(r.name)} yet — shortlist actors from the General Call.</div>`;
+      document.getElementById('rb-modal').innerHTML = `
+        <div class="cp-head">
+          <span class="cp-title">${esc(r.name)}${r.character ? ` <span class="cp-char">${esc(r.character)}</span>` : ''}</span>
+          <span class="cp-char">${primaries.length + backups.length} shortlisted</span>
+          <button class="cp-close" onclick="closeRoleBench()">&times;</button>
+        </div>
+        <div class="rb-grid">${body}</div>`;
+      document.getElementById('rb-back').classList.remove('hidden');
+    }
+    function closeRoleBench(e) {
+      if (e && e.target !== document.getElementById('rb-back')) return;
+      document.getElementById('rb-back').classList.add('hidden');
     }
     async function addRole() {
       const name = (prompt('Role name (e.g. LEAD, BARISTA):') || '').trim();
@@ -2034,9 +2081,12 @@
       const ids = (lbListIds && lbListIds.length) ? lbListIds : cands.map(c => c.id);
       return ids.indexOf(lbCand.id) >= 0 ? ids : cands.map(c => c.id);
     }
-    function openReview(id) {
+    function openReview(id, roleId) {
       const c = byId(id); if (!c) return;
-      lbCand = c; lbIdx = 0; lbMode = 'photo'; lbListIds = reviewListIds();
+      lbCand = c; lbIdx = 0; lbMode = 'photo';
+      // From a role bench: scan just that role's contenders (rendered order).
+      const r = roleId && roleById(roleId);
+      lbListIds = r ? (({ primaries, backups }) => primaries.concat(backups).map(x => x.id))(roleContenders(r)) : reviewListIds();
       renderLightbox();
       document.getElementById('lightbox').classList.remove('hidden');
     }
