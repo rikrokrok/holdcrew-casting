@@ -97,7 +97,7 @@
     .sel-row { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border-inner); cursor: pointer; }
     .sel-row:last-child { border-bottom: none; }
     .sel-row:hover { background: var(--surface-mid); }
-    .sel-thumb { width: 46px; height: 58px; border-radius: 6px; object-fit: cover; background: var(--surface-raised); flex-shrink: 0; }
+    .sel-thumb { width: 46px; height: 58px; border-radius: 6px; object-fit: cover; background: var(--surface-raised); flex-shrink: 0; cursor: pointer; }
     .sel-main { flex: 1; min-width: 0; }
     .sel-name { font-size: 14px; color: var(--text); font-weight: 500; }
     .sel-sub { font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -287,7 +287,7 @@
     .bk-row:last-child { border-bottom: none; }
     .bk-row:hover { background: var(--surface-mid); }
     .bk-row.passed { opacity: 0.45; }
-    .bk-thumb { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--surface-raised); }
+    .bk-thumb { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--surface-raised); cursor: pointer; }
     .bk-who { min-width: 0; }
     .bk-name { font-family: var(--font-mono); font-size: 12.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .bk-role { font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--amber); margin-top: 2px; }
@@ -485,6 +485,20 @@
     .lb-take { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.04em; color: var(--subtle); background: none; border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
     .lb-take:hover { color: var(--text); border-color: var(--subtle); }
     .lb-take.on { color: #000; background: var(--amber); border-color: var(--amber); font-weight: 600; }
+    /* review mode (face scan) */
+    .lb-photoframe { width: 100%; height: 74vh; background: #000; border: 1px solid var(--border); border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; }
+    .lb-photoframe img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .lb-flag { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; font-weight: 700; padding: 2px 7px; border-radius: 3px; vertical-align: 1px; margin-left: 6px; }
+    .lb-flag--req { background: var(--amber); color: #000; }
+    .lb-flag--minor { background: #5bbfb5; color: #000; }
+    .lb-sl { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.05em; margin-left: 10px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); background: none; color: var(--subtle); cursor: pointer; vertical-align: 1px; }
+    .lb-sl:hover { color: var(--text); border-color: var(--subtle); }
+    .lb-sl.on { background: var(--amber); border-color: var(--amber); color: #000; font-weight: 600; }
+    .lb-hints { margin-top: 10px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); display: flex; justify-content: center; gap: 18px; }
+    .lb-hints b { color: var(--subtle); font-weight: 600; }
+    .lb-arrow { position: fixed; top: 50%; transform: translateY(-50%); font-size: 34px; color: var(--muted); background: none; border: none; cursor: pointer; padding: 18px 14px; z-index: 301; }
+    .lb-arrow:hover { color: var(--amber); }
+    .lb-arrow--prev { left: 6px; } .lb-arrow--next { right: 6px; }
 
     .cast-empty { text-align: center; padding: 3rem 1.5rem; }
     .cast-empty p { font-family: var(--font-mono); font-size: 12px; color: var(--subtle); }
@@ -570,9 +584,11 @@
     </div>
   </div>
 
-  <!-- video lightbox -->
+  <!-- review lightbox (face scan + tapes) -->
   <div class="lightbox hidden" id="lightbox" onclick="closeVideo(event)">
     <button class="lb-close" onclick="closeVideo()">&times;</button>
+    <button class="lb-arrow lb-arrow--prev" onclick="event.stopPropagation();lbNav(-1)" title="Previous (←)">‹</button>
+    <button class="lb-arrow lb-arrow--next" onclick="event.stopPropagation();lbNav(1)" title="Next (→)">›</button>
     <div class="lb-inner" id="lb-inner"></div>
   </div>
 
@@ -735,7 +751,7 @@
         ? `<span class="vchip" onclick="event.stopPropagation();openVideo('${c.id}')"><span class="vchip__play">▶</span>${nt > 1 ? nt + ' tapes' : 'Tape'}</span>`
         : `<span class="vchip vchip--none">No tape</span>`;
       return `<div class="cc-card" onclick="openDrawer('${c.id}')">
-        <div class="cc-photo ${isPlaceholder(c)?'is-empty':''}" ondragover="dzOver(event)" ondragleave="dzLeave(event)" ondrop="onPhotoDrop(event,'${c.id}')">
+        <div class="cc-photo ${isPlaceholder(c)?'is-empty':''}" onclick="event.stopPropagation();openReview('${c.id}')" ondragover="dzOver(event)" ondragleave="dzLeave(event)" ondrop="onPhotoDrop(event,'${c.id}')">
           <img src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy" style="${esc(framingStyle(c))}">
           ${c.number ? `<div class="cc-num">${esc(c.number)}</div>` : ''}
           <div class="cc-flags">${c.requested ? '<span class="cc-flag cc-flag--req" title="Requested talent">REQ</span>' : ''}${c.minor ? '<span class="cc-flag cc-flag--minor" title="Minor — guardian/permit">MINOR</span>' : ''}</div>
@@ -1108,7 +1124,7 @@
         ? `<span class="vchip" onclick="event.stopPropagation();openVideo('${c.id}')"><span class="vchip__play">▶</span>${nt > 1 ? nt + ' tapes' : 'Tape'}</span>`
         : `<span class="vchip vchip--none">No tape</span>`;
       return `<div class="sel-row" onclick="openDrawer('${c.id}')">
-        <img class="sel-thumb" src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy" style="${esc(framingPosStyle(c))}">
+        <img class="sel-thumb" src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy" style="${esc(framingPosStyle(c))}" onclick="event.stopPropagation();openReview('${c.id}')">
         <div class="sel-main">
           <div class="sel-name">${esc(c.name)} ${flagPills(c).join('')}</div>
           <div class="sel-sub">${esc(c.agency || '')} ${video}</div>
@@ -1422,7 +1438,7 @@
           badges.unshift(...flagPills(c));
           badges.push(statusBadge(c.assignments[r.id]));
           return `<div class="bk-row ${p.disposition==='pass'?'passed':''}" onclick="openDrawer('${c.id}')">
-            <img class="bk-thumb" src="${esc(photoUrl(c))}" alt="" loading="lazy" style="${esc(framingPosStyle(c))}">
+            <img class="bk-thumb" src="${esc(photoUrl(c))}" alt="" loading="lazy" style="${esc(framingPosStyle(c))}" onclick="event.stopPropagation();openReview('${c.id}')">
             <div class="bk-who"><div class="bk-name">${esc(c.name)}</div><div class="bk-role">${esc(r.name)}</div></div>
             <div class="bk-mini">${mini}</div>
             <div class="bk-end">${badges.join('')}</div>
@@ -1985,21 +2001,75 @@
       }
     }
 
-    // ── video lightbox (playlist across an actor's takes) ──
-    let lbCand = null, lbIdx = 0;
-    function openVideo(id, startIdx) {
+    // ── review lightbox — Eric's scan flow: click a face → big photo → ←/→ to
+    // flip through faces fast → ⏎ drops into the tape → S shortlists → keep going.
+    // One overlay, two modes ('photo' | 'video'); arrows always land on the next
+    // face (scan rhythm beats staying in video). Nav order = the visible grid
+    // order (cands).
+    let lbCand = null, lbIdx = 0, lbMode = 'video';
+    function openReview(id) {
       const c = byId(id); if (!c) return;
-      lbCand = c; lbIdx = startIdx || 0;
+      lbCand = c; lbIdx = 0; lbMode = 'photo';
       renderLightbox();
       document.getElementById('lightbox').classList.remove('hidden');
     }
-    function setTake(i) { lbIdx = i; renderLightbox(); }
+    function openVideo(id, startIdx) {
+      const c = byId(id); if (!c) return;
+      lbCand = c; lbIdx = startIdx || 0; lbMode = 'video';
+      renderLightbox();
+      document.getElementById('lightbox').classList.remove('hidden');
+    }
+    function setTake(i) { lbIdx = i; lbMode = 'video'; renderLightbox(); }
+    function lbNav(dir) {
+      if (!lbCand || !cands.length) return;
+      const i = cands.findIndex(c => c.id === lbCand.id);
+      lbCand = cands[(i + dir + cands.length) % cands.length];
+      lbIdx = 0; lbMode = 'photo'; // arrows = back to face scanning
+      renderLightbox();
+    }
+    function lbShortlistable(c) {
+      const pr = primaryAssignment(c);
+      return !pr || pr.status === 'submitted' || pr.status === 'shortlist';
+    }
+    function lbShortlisted(c) {
+      const pr = primaryAssignment(c);
+      return pr ? pr.status === 'shortlist' : !!c.generalShortlist;
+    }
+    async function lbShortlist() {
+      const c = lbCand; if (!c || !lbShortlistable(c)) return;
+      await (lbShortlisted(c) ? unshortlist(c.id) : doShortlist(c.id));
+      if (lbCand && lbCand.id === c.id) renderLightbox(); // refresh the chip
+    }
+    function lbCaption(c, extra) {
+      const pr = primaryAssignment(c);
+      const role = pr && roleById(pr.roleId) ? ` · ${esc(roleById(pr.roleId).name)}` : '';
+      const flags = `${c.requested ? '<span class="lb-flag lb-flag--req">REQ</span>' : ''}${c.minor ? '<span class="lb-flag lb-flag--minor">MINOR</span>' : ''}`;
+      const sl = lbShortlistable(c)
+        ? `<button class="lb-sl${lbShortlisted(c) ? ' on' : ''}" onclick="lbShortlist()">${lbShortlisted(c) ? '✓ Shortlisted' : 'Shortlist'}</button>`
+        : statusBadge(pr.status);
+      return `<div class="lb-cap">${esc(c.name)}${c.number ? ` · #${esc(c.number)}` : ''}${c.agency ? ` · ${esc(c.agency)}` : ''}${role}${extra || ''}${flags}${sl}</div>`;
+    }
+    function lbHints(c) {
+      const pos = cands.findIndex(x => x.id === c.id);
+      const tape = (c.tapes || []).length ? '<span><b>⏎</b> tape</span>' : '<span>no tape</span>';
+      const back = lbMode === 'video' ? '<span><b>↑</b> photo</span>' : '';
+      return `<div class="lb-hints"><span><b>← →</b> scan</span>${lbMode === 'photo' ? tape : back}<span><b>S</b> shortlist</span><span><b>esc</b> close</span><span>${pos + 1} / ${cands.length}</span></div>`;
+    }
     function renderLightbox() {
       const c = lbCand; if (!c) return;
-      const tapes = c.tapes || [];
       const inner = document.getElementById('lb-inner');
+      const tapes = c.tapes || [];
+      if (lbMode === 'photo') {
+        inner.innerHTML = `<div class="lb-photoframe" onclick="${tapes.length ? 'lbToVideo()' : ''}" title="${tapes.length ? 'Play tape (⏎)' : ''}">
+            <img src="${esc(photoUrl(c))}" alt="${esc(c.name)}" style="${esc(framingPosStyle(c))}">
+          </div>${lbCaption(c)}${lbHints(c)}`;
+        // preload the neighbours so arrow-scanning never waits on the network
+        const i = cands.findIndex(x => x.id === c.id);
+        [1, -1].forEach(d => { const n = cands[(i + d + cands.length) % cands.length]; if (n) { const im = new Image(); im.src = photoUrl(n); } });
+        return;
+      }
       if (!tapes.length) {
-        inner.innerHTML = `<div class="lb-frame"><div>▶</div><div>No casting tape uploaded yet</div></div><div class="lb-cap">${esc(c.name)}</div>`;
+        inner.innerHTML = `<div class="lb-frame"><div>▶</div><div>No casting tape uploaded yet</div></div>${lbCaption(c)}${lbHints(c)}`;
         return;
       }
       const t = tapes[lbIdx] || tapes[0];
@@ -2011,8 +2081,10 @@
       const also = others.length ? `<span class="lb-also"> · with ${others.map(s => esc(s.name) + (s.number ? ` #${esc(s.number)}` : '')).join(', ')}</span>` : '';
       const forRole = t.roleId ? (roleById(t.roleId) ? ` · ${esc(roleById(t.roleId).name)}` : '') : '';
       inner.innerHTML = `<div class="lb-frame"><video controls autoplay playsinline src="/api/casting/media?key=${encodeURIComponent(t.key)}"></video></div>
-        <div class="lb-cap">${esc(c.name)}${c.number ? ` · #${esc(c.number)}` : ''} — ${esc(label)}${forRole}${also}</div>${takes}`;
+        ${lbCaption(c, ` — ${esc(label)}${forRole}${also}`)}${takes}${lbHints(c)}`;
     }
+    function lbToVideo() { if ((lbCand.tapes || []).length) { lbMode = 'video'; renderLightbox(); } }
+    function lbToPhoto() { lbMode = 'photo'; renderLightbox(); }
     function closeVideo(e) {
       if (e && e.target.tagName === 'VIDEO') return;
       if (e && e.target.closest('.lb-inner') && !e.target.classList.contains('lb-close')) return;
@@ -2020,6 +2092,20 @@
       lb.classList.add('hidden');
       lb.querySelector('video')?.pause();
     }
+    document.addEventListener('keydown', (e) => {
+      if (document.getElementById('lightbox').classList.contains('hidden')) return;
+      const tag = (e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); lbNav(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); lbNav(1); }
+      else if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+        if (lbMode === 'photo') { e.preventDefault(); lbToVideo(); }
+      }
+      else if (e.key === 'ArrowUp') { if (lbMode === 'video') { e.preventDefault(); lbToPhoto(); } }
+      else if (e.key === 's' || e.key === 'S') { e.preventDefault(); lbShortlist(); }
+      else if (e.key === 'Escape') { closeVideo(); }
+    });
 
     // ── init ──
     if (!JOB) {
