@@ -340,6 +340,13 @@
     .combo-act--del:hover { color: var(--red); }
     .combo-slots { padding: 5px 8px 9px; }
     .combo-slot { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 4px; border: none; border-bottom: 1px solid var(--border-inner); background: none; cursor: pointer; text-align: left; border-radius: 5px; }
+    .combo-member { position: relative; }
+    .cm-x { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-raised); color: var(--subtle); font-size: 10px; line-height: 1; cursor: pointer; opacity: 0; transition: opacity 0.12s; z-index: 1; }
+    .combo-member:hover .cm-x, .cr-slot:hover .cm-x { opacity: 1; }
+    .cm-x:hover { color: var(--red, #e05252); border-color: var(--red, #e05252); }
+    .cr-x { position: static; align-self: center; flex-shrink: 0; margin-left: 8px; }
+    .cp-sec { grid-column: 1 / -1; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber); padding: 8px 2px 0; border-top: 1px solid var(--border-inner); }
+    .cp-sec:first-child { border-top: none; padding-top: 0; }
     .combo-slot:last-child { border-bottom: none; }
     .combo-slot:hover { background: var(--surface-mid); }
     .combo-thumb { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: var(--surface-mid); flex-shrink: 0; }
@@ -356,6 +363,7 @@
     .cp-char { font-family: var(--font-mono); font-size: 11px; color: var(--subtle); letter-spacing: 0.03em; }
     .cp-close { background: none; border: none; color: var(--subtle); font-size: 24px; line-height: 1; cursor: pointer; }
     .cp-close:hover { color: var(--text); }
+    .cp-done { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #000; background: var(--amber); border: none; border-radius: 999px; padding: 6px 16px; cursor: pointer; font-weight: 600; }
     .cp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 10px; padding: 16px; }
     .cp-tile { background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 6px 9px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 7px; }
     .cp-tile:hover { border-color: var(--amber); }
@@ -913,21 +921,25 @@
       return html;
     }
     function comboCard(cb) {
-      const rows = roles.map(r => {
-        const cid = cb.slots[r.id] || '';
-        const chosen = cid ? byId(cid) : null;
-        const thumb = chosen
-          ? `<img class="combo-thumb" src="${esc(photoUrl(chosen))}" alt="" loading="lazy">`
-          : `<span class="combo-thumb combo-thumb--empty"></span>`;
-        // Slot = a clickable tile; picking opens a face grid (recognise by photo,
-        // not name). Chosen actor's face + name shows here.
-        return `<button class="combo-slot ${chosen?'':'combo-slot--empty'}" onclick="openSlotPicker('${cb.id}','${r.id}')">
-          ${thumb}
-          <span class="combo-slot__role" title="${esc(r.name)}">${esc(r.name)}</span>
-          <span class="combo-slot__name">${chosen ? esc(chosen.name) : 'Pick…'}</span>
-          <span class="combo-slot__chev">▾</span>
-        </button>`;
+      // A combo is a FREE assembly — its members, in order, plus an Add tile.
+      // Any number of people, several per role, roles optional (a member picked
+      // from "everyone else" carries no role tag). Tap a face = review lightbox.
+      const rows = (cb.members || []).map(m => {
+        const c = byId(m.candidateId); if (!c) return '';
+        const r = m.roleId ? roleById(m.roleId) : null;
+        return `<div class="combo-slot combo-member" onclick="openReview('${c.id}')" title="${esc(c.name)}">
+          <button class="cm-x" title="Remove from this combination" onclick="event.stopPropagation();removeComboMember('${cb.id}','${m.id}')">✕</button>
+          <img class="combo-thumb" src="${esc(photoUrl(c))}" alt="" loading="lazy">
+          <span class="combo-slot__role">${r ? esc(r.name) : '&nbsp;'}</span>
+          <span class="combo-slot__name">${esc(c.name)}</span>
+        </div>`;
       }).join('');
+      const add = `<button class="combo-slot combo-slot--empty combo-add" onclick="openMemberPicker('${cb.id}')">
+          <span class="combo-thumb combo-thumb--empty">+</span>
+          <span class="combo-slot__role">&nbsp;</span>
+          <span class="combo-slot__name">Add people…</span>
+        </button>`;
+      const rows2 = rows + add;
       return `<div class="combo-card">
         <div class="combo-card__head">
           <input class="combo-name" value="${esc(cb.name)}" title="Rename" onclick="event.stopPropagation()" onchange="renameCombo('${cb.id}',this.value)">
@@ -936,7 +948,7 @@
             <button class="combo-act combo-act--del" title="Delete" onclick="deleteCombo('${cb.id}')">✕</button>
           </div>
         </div>
-        <div class="combo-slots">${rows}</div>
+        <div class="combo-slots">${rows2}</div>
         <button class="combo-review-btn" onclick="openComboReview('${cb.id}')">Review &amp; commit →</button>
       </div>`;
     }
@@ -964,55 +976,69 @@
       try { const cb = await api.send('POST', `/api/casting/combos/${id}/duplicate`, {}); combos.push(cb); render(); }
       catch (e) { if (e.message==='auth') return; alert('Could not duplicate.'); }
     }
-    async function setSlot(cbId, roleId, candidateId) {
+    async function removeComboMember(cbId, memberId) {
       const cb = comboById(cbId); if (!cb) return;
-      try {
-        await api.send('PUT', `/api/casting/combos/${cbId}/slots`, { roleId, candidateId });
-        cb.slots = cb.slots || {};
-        if (candidateId) cb.slots[roleId] = candidateId; else delete cb.slots[roleId];
-        render();
-      } catch (e) { if (e.message==='auth') return; alert('Could not set the pick.'); render(); }
+      try { const r = await api.send('DELETE', `/api/casting/combos/${cbId}/members/${memberId}`); Object.assign(cb, r); render(); }
+      catch (e) { if (e.message==='auth') return; alert('Could not remove.'); }
     }
 
-    // Photo picker for a combo slot — pick an actor by face (that role's selects).
+    // Member picker — one window, EVERYONE in it: each role's contenders grouped,
+    // then everyone else from the general call. Tap to add, tap again to remove;
+    // stays open so a whole combo assembles in one visit. A face picked from a
+    // role group carries that role tag; from "everyone else", no tag.
     let pickerCtx = null;
-    function openSlotPicker(cbId, roleId) {
-      const cb = comboById(cbId), r = roleById(roleId); if (!cb || !r) return;
-      // Remember if we opened over the review window, so we can return to it refreshed.
+    function openMemberPicker(cbId) {
+      const cb = comboById(cbId); if (!cb) return;
+      // Remember if we opened over the review window, so closing returns to it refreshed.
       const reviewOpen = !document.getElementById('combo-review-back').classList.contains('hidden');
-      pickerCtx = { cbId, roleId, reviewOpen };
-      const curId = cb.slots[roleId] || '';
-      const pool = cands.filter(c => c.assignments && roleId in c.assignments && onSelects(c.assignments[roleId]));
-      const tiles = pool.map(c => `
-        <button class="cp-tile ${c.id===curId?'sel':''}" onclick="chooseSlot('${c.id}')">
+      pickerCtx = { cbId, reviewOpen };
+      renderMemberPicker();
+      document.getElementById('cp-back').classList.remove('hidden');
+    }
+    function renderMemberPicker() {
+      if (!pickerCtx) return;
+      const cb = comboById(pickerCtx.cbId); if (!cb) return;
+      const has = (candId, roleId) => (cb.members || []).some(m => m.candidateId === candId && (m.roleId || null) === (roleId || null));
+      const tile = (c, roleId) => `
+        <button class="cp-tile ${has(c.id, roleId) ? 'sel' : ''}" onclick="toggleComboMember('${c.id}',${roleId ? `'${roleId}'` : 'null'})">
           <img class="cp-photo" src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy" style="${esc(framingPosStyle(c))}">
           <span class="cp-name">${esc(c.name)}</span>
-        </button>`).join('');
-      const body = pool.length ? tiles
-        : `<div class="cp-empty">No one shortlisted for ${esc(r.name)} yet — shortlist actors for this role from the General Call.</div>`;
+        </button>`;
+      let html = '';
+      const used = new Set();
+      for (const r of roles) {
+        const { primaries, backups } = roleContenders(r);
+        const pool = primaries.concat(backups);
+        pool.forEach(c => used.add(c.id));
+        if (pool.length) html += `<div class="cp-sec">${esc(r.name)}${r.character ? ` · ${esc(r.character)}` : ''}</div>` + pool.map(c => tile(c, r.id)).join('');
+      }
+      const rest = cands.filter(c => !used.has(c.id));
+      if (rest.length) html += `<div class="cp-sec">Everyone else</div>` + rest.map(c => tile(c, null)).join('');
+      if (!html) html = `<div class="cp-empty">No candidates yet.</div>`;
       document.getElementById('cp-modal').innerHTML = `
         <div class="cp-head">
-          <span class="cp-title">${esc(r.name)}${r.character ? ` <span class="cp-char">${esc(r.character)}</span>` : ''}</span>
-          <button class="cp-close" onclick="closeSlotPicker()">&times;</button>
+          <span class="cp-title">${esc(cb.name)}</span>
+          <span class="cp-char">tap to add · tap again to remove</span>
+          <button class="cp-done" onclick="closeSlotPicker()">Done</button>
         </div>
-        <div class="cp-grid">
-          ${curId ? `<button class="cp-tile cp-tile--none" onclick="chooseSlot('')">✕ Clear pick</button>` : ''}
-          ${body}
-        </div>`;
-      document.getElementById('cp-back').classList.remove('hidden');
+        <div class="cp-grid">${html}</div>`;
+    }
+    async function toggleComboMember(candId, roleId) {
+      if (!pickerCtx) return;
+      const cb = comboById(pickerCtx.cbId); if (!cb) return;
+      const ex = (cb.members || []).find(m => m.candidateId === candId && (m.roleId || null) === (roleId || null));
+      try {
+        const r = ex ? await api.send('DELETE', `/api/casting/combos/${cb.id}/members/${ex.id}`)
+                     : await api.send('POST', `/api/casting/combos/${cb.id}/members`, { candidateId: candId, roleId: roleId || undefined });
+        Object.assign(cb, r); render(); renderMemberPicker();
+      } catch (e) { if (e.message==='auth') return; alert('Could not update the combination.'); }
     }
     function closeSlotPicker(e) {
       if (e && e.target !== document.getElementById('cp-back')) return;
       document.getElementById('cp-back').classList.add('hidden');
+      const wasReview = pickerCtx && pickerCtx.reviewOpen, cbId = pickerCtx && pickerCtx.cbId;
       pickerCtx = null;
-    }
-    async function chooseSlot(candId) {
-      if (!pickerCtx) return;
-      const { cbId, roleId, reviewOpen } = pickerCtx;
-      document.getElementById('cp-back').classList.add('hidden');
-      pickerCtx = null;
-      await setSlot(cbId, roleId, candId);
-      if (reviewOpen) openComboReview(cbId);   // return to the review with the new pick shown
+      if (wasReview) openComboReview(cbId);   // back to the review with the changes shown
     }
     // "Present to client →" (combo) — spin up a page seeded with this combo, open the editor.
     async function presentCombo(id) {
@@ -1042,32 +1068,39 @@
     // so closing the drawer drops you back INTO the review (not out to the board).
     let comboReviewReturn = null;
     function comboMemberStatus(candId, comboId) { comboReviewReturn = comboId; closeComboReview(); openDrawer(candId); }
+    // A member's actionable role = its tag, else the actor's own assignment —
+    // so bulk actions still work on people added without a role tag.
+    function memberEffRole(m, c) {
+      if (m.roleId) return m.roleId;
+      const pr = primaryAssignment(c);
+      return pr ? pr.roleId : null;
+    }
     function comboReviewHtml(cb) {
-      // Every role is a swappable slot right here — tap to change (or fill/clear)
-      // the pick without leaving the review. Empty roles show too, so a combo can
-      // be assembled entirely from this window.
-      const roleLabel = r => `${esc(r.name)}${r.character ? ` · <span class="cr-char">${esc(r.character)}</span>` : ''}`;
-      const cast = roles.length ? roles.map(r => {
-        const c = cb.slots[r.id] ? byId(cb.slots[r.id]) : null;
-        if (!c) {
-          return `<div class="cr-slot cr-slot--pick cr-slot--empty" onclick="openSlotPicker('${cb.id}','${r.id}')" title="Pick ${esc(r.name)}">
-            <span class="cr-photo cr-photo--empty"></span>
-            <div class="cr-info"><div class="cr-role">${roleLabel(r)}</div><div class="cr-name cr-name--empty">Pick an actor…</div></div>
-          </div>`;
-        }
+      // The assembled cast, big — every member in order, plus Add. Tap a face for
+      // the review lightbox; ✕ removes; status badge jumps to the drawer.
+      const cast = (cb.members || []).length ? cb.members.map(m => {
+        const c = byId(m.candidateId); if (!c) return '';
+        const r = m.roleId ? roleById(m.roleId) : null;
         const nt = (c.tapes || []).length;
         const tape = nt ? `<button class="cr-tape" onclick="event.stopPropagation();openVideo('${c.id}')">▶ ${nt > 1 ? nt + ' tapes' : 'Tape'}</button>` : '';
-        const st = (c.assignments || {})[r.id];
-        return `<div class="cr-slot cr-slot--pick" onclick="openSlotPicker('${cb.id}','${r.id}')" title="Tap to swap ${esc(r.name)}">
+        const effR = memberEffRole(m, c);
+        const st = effR ? (c.assignments || {})[effR] : null;
+        const roleLabel = r ? `${esc(r.name)}${r.character ? ` · <span class="cr-char">${esc(r.character)}</span>` : ''}` : '<span class="cr-char">—</span>';
+        return `<div class="cr-slot cr-slot--pick" onclick="openReview('${c.id}')" title="${esc(c.name)}">
           <img class="cr-photo" src="${esc(photoUrl(c))}" alt="${esc(c.name)}">
           <div class="cr-info">
-            <div class="cr-role">${roleLabel(r)}</div>
-            <div class="cr-name">${esc(c.name)}</div>
+            <div class="cr-role">${roleLabel}</div>
+            <div class="cr-name">${esc(c.name)} ${flagPills(c).join('')}</div>
             <div class="cr-meta">${esc(c.agency || '')} ${tape} ${st ? `<span class="cr-statustap" title="Change status" onclick="event.stopPropagation();comboMemberStatus('${c.id}','${cb.id}')">${statusBadge(st)}</span>` : ''}</div>
           </div>
+          <button class="cm-x cr-x" title="Remove from this combination" onclick="event.stopPropagation();removeComboMember('${cb.id}','${m.id}');openComboReview('${cb.id}')">✕</button>
         </div>`;
-      }).join('') : `<div class="cr-empty">No roles yet — add roles on the Selects tab first.</div>`;
-      const n = roles.filter(r => cb.slots[r.id]).length;
+      }).join('') : `<div class="cr-empty">No one in this combination yet.</div>`;
+      const addBtn = `<div class="cr-slot cr-slot--pick cr-slot--empty" onclick="openMemberPicker('${cb.id}')">
+          <span class="cr-photo cr-photo--empty"></span>
+          <div class="cr-info"><div class="cr-name cr-name--empty">+ Add people…</div></div>
+        </div>`;
+      const n = (cb.members || []).length;
       const actions = n ? `
         <button class="cr-act cr-act--rec" onclick="comboAction('${cb.id}','recommend')">Recommend</button>
         <button class="cr-act cr-act--hold" onclick="comboAction('${cb.id}','hold')">Book</button>
@@ -1078,13 +1111,17 @@
           <div class="cr-title">${cb.grp ? `<span class="cr-grp">${esc(cb.grp)}</span>` : ''}<span class="cr-name-big">${esc(cb.name)}</span></div>
           <button class="cr-close" onclick="closeComboReview()">&times;</button>
         </div>
-        <div class="cr-body">${cast}</div>
+        <div class="cr-body">${cast}${addBtn}</div>
         <div class="cr-actions">${actions}</div>
         ${n ? `<div class="cr-note">Applies to all ${n} in this combo. Book / Confirm write to the HoldCrew Job Log (Confirm → call sheet); Recommend is internal.</div>` : ''}`;
     }
     async function comboAction(comboId, action) {
       const cb = comboById(comboId); if (!cb) return;
-      const filled = roles.filter(r => cb.slots[r.id]).map(r => ({ roleId: r.id, candId: cb.slots[r.id] }));
+      const filled = (cb.members || []).map(m => {
+        const c = byId(m.candidateId); if (!c) return null;
+        const roleId = memberEffRole(m, c);
+        return roleId ? { roleId, candId: c.id } : null;
+      }).filter(Boolean);
       if (!filled.length) return;
       const verb = { recommend: 'Recommend', hold: 'Book', book: 'Confirm' }[action];
       const writes = action !== 'recommend';
@@ -1257,10 +1294,11 @@
         if (it.kind === 'combo') {
           const cb = comboById(it.refId);
           if (!cb) return `<div class="pe-item"><span class="pe-thumb pe-thumb--combo">▣</span><div class="pe-item__main"><div class="pe-item__name">(combo removed)</div></div>${rm}</div>`;
-          const members = roles.filter(r => cb.slots[r.id]).map(r => {
-            const c = byId(cb.slots[r.id]); if (!c) return '';
+          const members = (cb.members || []).map(m => {
+            const c = byId(m.candidateId); if (!c) return '';
+            const r = m.roleId ? roleById(m.roleId) : null;
             return `<div class="pe-cmember">
-              <div class="pe-cmember__top"><img class="pe-cthumb" src="${esc(photoUrl(c))}" alt=""><span class="pe-cmember__role">${esc(r.name)}</span><span class="pe-cmember__name">${esc(c.name)}</span></div>
+              <div class="pe-cmember__top"><img class="pe-cthumb" src="${esc(photoUrl(c))}" alt=""><span class="pe-cmember__role">${r ? esc(r.name) : '—'}</span><span class="pe-cmember__name">${esc(c.name)}</span></div>
               <div class="pe-cmember__takes">${takeChecklist(it.id, c, shown[c.id])}</div></div>`;
           }).join('');
           return `<div class="pe-item pe-item--combo">

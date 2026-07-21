@@ -18,7 +18,7 @@ const qProjectByJob = db.prepare('SELECT * FROM casting_projects WHERE tenant = 
 const qPage = db.prepare('SELECT * FROM casting_pages WHERE id = ? AND tenant = ?');
 const qPageByToken = db.prepare('SELECT * FROM casting_pages WHERE token = ?');
 const qRoleRow = db.prepare('SELECT id, name, character FROM casting_roles WHERE id = ?');
-const qCandRow = db.prepare('SELECT id, name, headshot_key FROM casting_candidates WHERE id = ?');
+const qCandRow = db.prepare('SELECT id, name, headshot_key, headshot_pos, headshot_scale FROM casting_candidates WHERE id = ?');
 const qTapes = db.prepare("SELECT id, key, label FROM casting_media WHERE candidate_id = ? AND kind = 'tape' ORDER BY ord, created_at");
 const qAsg = db.prepare('SELECT status, rank FROM casting_assignments WHERE candidate_id = ? AND role_id = ?');
 const qItems = db.prepare('SELECT * FROM casting_page_items WHERE page_id = ? ORDER BY ord, created_at');
@@ -37,9 +37,17 @@ function takesFor(candId, shown) {
   const list = Array.isArray(shown) ? tapes.filter((t) => shown.includes(t.id)) : tapes;
   return list.map((t) => ({ id: t.id, key: t.key, label: t.label || '' }));
 }
-// Actor as the client sees them: name + photo key + the takes that play (0..n).
+// Actor as the client sees them: name + photo key (+ the producer's chosen
+// framing, so the client sees the same crop as the board, not a re-crop) +
+// the takes that play (0..n).
 function actorShape(cand, shown) {
-  return { name: cand.name, headshotKey: cand.headshot_key || null, takes: takesFor(cand.id, shown) };
+  return {
+    name: cand.name,
+    headshotKey: cand.headshot_key || null,
+    headshotPos: cand.headshot_pos || '',
+    headshotScale: cand.headshot_scale != null ? Number(cand.headshot_scale) : 1,
+    takes: takesFor(cand.id, shown),
+  };
 }
 
 // Resolve a page into the client-facing lookbook (ordered items; media as keys the
@@ -51,11 +59,13 @@ function buildLookbook(page) {
     if (it.kind === 'combo') {
       const combo = db.prepare('SELECT * FROM casting_combos WHERE id = ?').get(it.ref_id);
       if (!combo) continue;
-      const slots = db.prepare('SELECT role_id, candidate_id FROM casting_combo_slots WHERE combo_id = ? ORDER BY ord').all(combo.id);
-      const roles = slots.map((s) => {
-        const role = qRoleRow.get(s.role_id), cand = qCandRow.get(s.candidate_id);
-        if (!role || !cand) return null;
-        return { role: { name: role.name, character: role.character }, actor: actorShape(cand, shown[cand.id]) };
+      // Free membership: role tags are optional and repeatable (viewer hides a null role).
+      const members = db.prepare('SELECT role_id, candidate_id FROM casting_combo_members WHERE combo_id = ? ORDER BY ord, created_at').all(combo.id);
+      const roles = members.map((m) => {
+        const role = m.role_id ? qRoleRow.get(m.role_id) : null;
+        const cand = qCandRow.get(m.candidate_id);
+        if (!cand) return null;
+        return { role: role ? { name: role.name, character: role.character } : null, actor: actorShape(cand, shown[cand.id]) };
       }).filter(Boolean);
       if (roles.length) out.push({ kind: 'combo', name: combo.name, grp: combo.grp || '', roles });
     } else {

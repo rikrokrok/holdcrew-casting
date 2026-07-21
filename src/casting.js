@@ -17,7 +17,7 @@ const pipeline = require('./pipeline');
 const { mediaKey } = require('./tenant');
 const { serveMedia, writeBuffer, writeFromFile, removeLocal } = require('./media');
 const { optimizeImage } = require('./imaging');
-const { projectId, roleId, candidateId, assignmentId, mediaId, mediaSubjectId, comboId, comboSlotId, rand } = require('./ids');
+const { projectId, roleId, candidateId, assignmentId, mediaId, mediaSubjectId, comboId, comboMemberId, rand } = require('./ids');
 
 const router = express.Router();
 
@@ -112,12 +112,12 @@ const tapesFor = (candId) => qTapes.all(candId).map((m) => ({
   id: m.id, key: m.key, label: m.label || '', roleId: m.role_id || '', subjects: subjectsFor(m.id),
 }));
 
-// Combo (assembled option) row -> API shape { id, grp, name, note, ord, slots:{roleId:candId} }.
-const qComboSlots = db.prepare('SELECT role_id, candidate_id FROM casting_combo_slots WHERE combo_id = ? ORDER BY ord');
+// Combo (assembled option) row -> API shape. A combo is a free ordered list of
+// members { id, candidateId, roleId|null } — any count, roles optional/repeatable.
+const qComboMembers = db.prepare('SELECT id, role_id, candidate_id FROM casting_combo_members WHERE combo_id = ? ORDER BY ord, created_at');
 function toCombo(row) {
-  const slots = {};
-  for (const s of qComboSlots.all(row.id)) slots[s.role_id] = s.candidate_id;
-  return { id: row.id, grp: row.grp || '', name: row.name, note: row.note || '', ord: row.ord, slots };
+  const members = qComboMembers.all(row.id).map((m) => ({ id: m.id, candidateId: m.candidate_id, roleId: m.role_id || null }));
+  return { id: row.id, grp: row.grp || '', name: row.name, note: row.note || '', ord: row.ord, members };
 }
 const qCombo = db.prepare('SELECT * FROM casting_combos WHERE id = ? AND tenant = ?');
 
@@ -646,7 +646,7 @@ router.delete('/combos/:id', (req, res) => {
   res.status(204).end();
 });
 
-// Duplicate a combo + its slots — the fast path to a variant (rename, swap a few).
+// Duplicate a combo + its members — the fast path to a variant (rename, swap a few).
 router.post('/combos/:id/duplicate', (req, res) => {
   const t = eff(req);
   const row = qCombo.get(req.params.id, t);
@@ -657,38 +657,47 @@ router.post('/combos/:id/duplicate', (req, res) => {
   db.transaction(() => {
     db.prepare('INSERT INTO casting_combos (id, project_id, tenant, grp, name, note, ord) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run(id, row.project_id, t, row.grp, newName, row.note, ord);
-    for (const s of db.prepare('SELECT role_id, candidate_id, ord FROM casting_combo_slots WHERE combo_id = ?').all(row.id)) {
-      db.prepare('INSERT INTO casting_combo_slots (id, combo_id, tenant, role_id, candidate_id, ord) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(comboSlotId(), id, t, s.role_id, s.candidate_id, s.ord);
+    for (const m of db.prepare('SELECT role_id, candidate_id, ord FROM casting_combo_members WHERE combo_id = ?').all(row.id)) {
+      db.prepare('INSERT INTO casting_combo_members (id, combo_id, tenant, role_id, candidate_id, ord) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(comboMemberId(), id, t, m.role_id, m.candidate_id, m.ord);
     }
   })();
   res.status(201).json(toCombo(db.prepare('SELECT * FROM casting_combos WHERE id = ?').get(id)));
 });
 
-// Set (or clear) a combo's pick for one role. candidateId '' | null clears the slot.
-router.put('/combos/:id/slots', (req, res) => {
+// Add a member — any candidate, optional role tag, no one-per-role limit.
+// Adding an exact (candidate, role) duplicate is a no-op returning the combo.
+router.post('/combos/:id/members', (req, res) => {
   const t = eff(req);
   const combo = qCombo.get(req.params.id, t);
   if (!combo) return res.status(404).json({ error: 'combo_not_found' });
-  const rid = String(req.body?.roleId || '');
-  const role = qRole.get(rid, t);
-  if (!role || role.project_id !== combo.project_id) return res.status(404).json({ error: 'role_not_found' });
-  const cid = req.body?.candidateId ? String(req.body.candidateId) : '';
-  if (!cid) {
-    db.prepare('DELETE FROM casting_combo_slots WHERE combo_id = ? AND role_id = ?').run(combo.id, rid);
-    return res.json({ ok: true, roleId: rid, candidateId: '' });
-  }
+  const cid = String(req.body?.candidateId || '');
   const cand = qCand.get(cid, t);
   if (!cand || cand.project_id !== combo.project_id) return res.status(404).json({ error: 'candidate_not_found' });
-  const existing = db.prepare('SELECT id FROM casting_combo_slots WHERE combo_id = ? AND role_id = ?').get(combo.id, rid);
-  if (existing) {
-    db.prepare('UPDATE casting_combo_slots SET candidate_id = ? WHERE id = ?').run(cid, existing.id);
-  } else {
-    const ord = db.prepare('SELECT COALESCE(MAX(ord), -1) + 1 AS n FROM casting_combo_slots WHERE combo_id = ?').get(combo.id).n;
-    db.prepare('INSERT INTO casting_combo_slots (id, combo_id, tenant, role_id, candidate_id, ord) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(comboSlotId(), combo.id, t, rid, cid, ord);
+  let rid = req.body?.roleId ? String(req.body.roleId) : null;
+  if (rid) {
+    const role = qRole.get(rid, t);
+    if (!role || role.project_id !== combo.project_id) return res.status(404).json({ error: 'role_not_found' });
   }
-  res.json({ ok: true, roleId: rid, candidateId: cid });
+  const dupe = db.prepare('SELECT id FROM casting_combo_members WHERE combo_id = ? AND candidate_id = ? AND COALESCE(role_id, \'\') = COALESCE(?, \'\')')
+    .get(combo.id, cid, rid);
+  if (!dupe) {
+    const ord = db.prepare('SELECT COALESCE(MAX(ord), -1) + 1 AS n FROM casting_combo_members WHERE combo_id = ?').get(combo.id).n;
+    db.prepare('INSERT INTO casting_combo_members (id, combo_id, tenant, candidate_id, role_id, ord) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(comboMemberId(), combo.id, t, cid, rid, ord);
+  }
+  res.json(toCombo(combo));
+});
+
+// Remove a member.
+router.delete('/combos/:id/members/:memberId', (req, res) => {
+  const t = eff(req);
+  const combo = qCombo.get(req.params.id, t);
+  if (!combo) return res.status(404).json({ error: 'combo_not_found' });
+  const m = db.prepare('SELECT id FROM casting_combo_members WHERE id = ? AND combo_id = ?').get(req.params.memberId, combo.id);
+  if (!m) return res.status(404).json({ error: 'member_not_found' });
+  db.prepare('DELETE FROM casting_combo_members WHERE id = ?').run(m.id);
+  res.json(toCombo(combo));
 });
 
 // ── Media (headshots / tapes) — 302 to a short-lived presigned Wasabi GET ────
