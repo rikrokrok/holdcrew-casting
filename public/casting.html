@@ -155,6 +155,54 @@
     .tp-empty { font-family: var(--font-mono); font-size: 11px; color: var(--muted); padding: 4px 2px 9px; }
     .tp-upload { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--amber); background: none; border: 1px dashed var(--amber-dim); border-radius: var(--radius); padding: 7px 13px; cursor: pointer; }
     .tp-upload:hover { background: rgba(245,166,35,0.08); }
+    /* tape: read-for role + co-subjects (paired/chemistry reads) */
+    .tp-item { display: flex; flex-direction: column; gap: 4px; }
+    .tp-role { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.03em; color: var(--subtle); background: var(--surface-hi, var(--surface-mid)); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 6px; max-width: 130px; cursor: pointer; flex-shrink: 0; }
+    .tp-role:focus { outline: none; border-color: var(--amber); }
+    .tp-also { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 2px 2px 26px; }
+    .tp-subj { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono); font-size: 10.5px; color: var(--text); background: rgba(91,191,181,0.12); border: 1px solid rgba(91,191,181,0.4); border-radius: 5px; padding: 2px 5px 2px 8px; }
+    .tp-subj__n { color: #5bbfb5; }
+    .tp-subj__x { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 10px; padding: 0; }
+    .tp-subj__x:hover { color: var(--red); }
+    .tp-addsubj { font-family: var(--font-mono); font-size: 10px; color: var(--muted); background: none; border: 1px dashed var(--border); border-radius: 5px; padding: 2px 6px; cursor: pointer; }
+    .tp-addsubj:focus { outline: none; border-color: var(--amber); }
+    /* drawer flags (requested / minor) */
+    .dr-flags { display: flex; gap: 7px; margin: 8px 0 4px; }
+    .dr-flag { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 10px; cursor: pointer; }
+    .dr-flag:hover { border-color: var(--subtle); color: var(--subtle); }
+    .dr-flag.on { color: #000; background: var(--amber); border-color: var(--amber); }
+    .dr-flag.on.dr-flag--minor { background: #5bbfb5; border-color: #5bbfb5; }
+    /* editable detail input (dob / guardian) */
+    .d-inp { width: 100%; font-family: var(--font-mono); font-size: 12px; color: var(--text); background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 7px; margin-top: 3px; }
+    .d-inp:focus { outline: none; border-color: var(--amber); }
+    /* card corner flags */
+    .cc-flags { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 3px; align-items: flex-end; }
+    .cc-flag { font-family: var(--font-mono); font-size: 9px; font-weight: 700; letter-spacing: 0.05em; border-radius: 4px; padding: 2px 5px; }
+    .cc-flag--req { color: var(--amber); background: rgba(0,0,0,0.55); border: 1px solid var(--amber-dim); }
+    .cc-flag--minor { color: #000; background: #5bbfb5; }
+    /* session metadata bar */
+    .sess { display: flex; align-items: center; gap: 12px; padding: 10px 2px 14px; flex-wrap: wrap; }
+    .sess__chips { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 0; }
+    .sess__chip { font-family: var(--font-mono); font-size: 11px; color: var(--subtle); background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 9px; }
+    .sess__k { font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-right: 6px; }
+    .sess__empty { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+    .sess__edit { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); background: none; border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 11px; cursor: pointer; flex-shrink: 0; }
+    .sess__edit:hover { color: var(--amber); border-color: var(--amber-dim); }
+    .sess--edit { flex-direction: column; align-items: stretch; gap: 12px; background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+    .sess__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+    .sess__grid label { display: flex; flex-direction: column; gap: 3px; }
+    .sess__grid label.sess__wide { grid-column: 1 / -1; }
+    .sess__grid label span { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    .sess__grid input { font-family: var(--font-mono); font-size: 12px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 8px; }
+    .sess__grid input:focus { outline: none; border-color: var(--amber); }
+    .sess__actions { display: flex; gap: 8px; justify-content: flex-end; }
+    .sess__save { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; color: #000; background: var(--amber); border: none; border-radius: var(--radius); padding: 7px 15px; cursor: pointer; }
+    .sess__cancel { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); background: none; border: 1px solid var(--border); border-radius: var(--radius); padding: 7px 13px; cursor: pointer; }
+    .lb-also { color: var(--muted); }
+    /* inline REQ / MINOR pills (selects + booking rows) */
+    .mini-flag { display: inline-block; font-family: var(--font-mono); font-size: 8.5px; font-weight: 700; letter-spacing: 0.05em; border-radius: 4px; padding: 1px 5px; vertical-align: middle; }
+    .mf-req { color: var(--amber); background: rgba(245,166,35,0.13); border: 1px solid var(--amber-dim); }
+    .mf-minor { color: #000; background: #5bbfb5; }
     /* usage & fees placeholder */
     .fee-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 12px; }
     .fee-item { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -638,6 +686,7 @@
       const bookingCount = cands.reduce((n, c) => n + Object.values(c.assignments || {}).filter(onSelects).length, 0);
       const body = activeTab === 'general' ? generalView() : activeTab === 'booking' ? bookingView() : selectsView();
       el.innerHTML = `
+        ${sessionBar()}
         <div class="tabs">
           <button class="tab ${activeTab==='general'?'on':''}" onclick="setTab('general')">General Call<span class="tab__n">${cands.length}</span></button>
           <button class="tab ${activeTab==='selects'?'on':''}" onclick="setTab('selects')">Selects<span class="tab__n">${assignedCount}</span></button>
@@ -689,6 +738,7 @@
         <div class="cc-photo ${isPlaceholder(c)?'is-empty':''}" ondragover="dzOver(event)" ondragleave="dzLeave(event)" ondrop="onPhotoDrop(event,'${c.id}')">
           <img src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy" style="${esc(framingStyle(c))}">
           ${c.number ? `<div class="cc-num">${esc(c.number)}</div>` : ''}
+          <div class="cc-flags">${c.requested ? '<span class="cc-flag cc-flag--req" title="Requested talent">REQ</span>' : ''}${c.minor ? '<span class="cc-flag cc-flag--minor" title="Minor — guardian/permit">MINOR</span>' : ''}</div>
           <button class="cc-cam" title="Set headshot" onclick="event.stopPropagation();pickHeadshot('${c.id}')">📷</button>
           <div class="cc-photo__video">${video}</div>
         </div>
@@ -1045,6 +1095,13 @@
         <div class="role-body">${rows}</div>
       </div>`;
     }
+    // Glanceable REQ / MINOR pills, shared by the Selects + Booking views.
+    function flagPills(c) {
+      const out = [];
+      if (c.requested) out.push('<span class="mini-flag mf-req" title="Requested talent">REQ</span>');
+      if (c.minor) out.push('<span class="mini-flag mf-minor" title="Minor — guardian/permit">MINOR</span>');
+      return out;
+    }
     function selRow(c, roleId) {
       const nt = (c.tapes || []).length;
       const video = nt
@@ -1053,7 +1110,7 @@
       return `<div class="sel-row" onclick="openDrawer('${c.id}')">
         <img class="sel-thumb" src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy" style="${esc(framingPosStyle(c))}">
         <div class="sel-main">
-          <div class="sel-name">${esc(c.name)}</div>
+          <div class="sel-name">${esc(c.name)} ${flagPills(c).join('')}</div>
           <div class="sel-sub">${esc(c.agency || '')} ${video}</div>
         </div>
         <div class="sel-status">${statusBadge(c.assignments[roleId])}</div>
@@ -1362,6 +1419,7 @@
           // status already reads "Backup" for a non-committed backup; only tag the
           // ones a commitment (Booked/Confirmed) would otherwise hide.
           else if (p.rank === 'backup' && c.assignments[r.id] !== 'backup') badges.push('<span class="bk-badge b-backup">Backup</span>');
+          badges.unshift(...flagPills(c));
           badges.push(statusBadge(c.assignments[r.id]));
           return `<div class="bk-row ${p.disposition==='pass'?'passed':''}" onclick="openDrawer('${c.id}')">
             <img class="bk-thumb" src="${esc(photoUrl(c))}" alt="" loading="lazy" style="${esc(framingPosStyle(c))}">
@@ -1418,12 +1476,31 @@
         return `<span class="avail-tag ${v==='partial'?'partial':''}">${k[0].toUpperCase()+k.slice(1)}${v==='partial'?' (partial)':''}</span>`;
       }).filter(Boolean).join('');
 
-      const tapeMgmt = (c.tapes || []).map((tp, i) => `
-        <div class="tp-row">
-          <button class="tp-play" onclick="openVideo('${c.id}')" title="Play">▶</button>
-          <span class="tp-label">${esc(tp.label || ('Take ' + (i + 1)))}</span>
-          <button class="tp-del" title="Remove tape" onclick="deleteTape('${tp.id}','${c.id}')">✕</button>
-        </div>`).join('');
+      const roleOpts = sel => roles.map(r => `<option value="${r.id}"${sel === r.id ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
+      const tapeMgmt = (c.tapes || []).map((tp, i) => {
+        const others = (tp.subjects || []).filter(s => s.id !== c.id);
+        const alsoChips = others.map(s => `<span class="tp-subj">${esc(s.name)}${s.number ? ` <span class="tp-subj__n">#${esc(s.number)}</span>` : ''}<button class="tp-subj__x" title="Remove from tape" onclick="removeTapeSubject('${tp.id}','${c.id}','${s.id}')">✕</button></span>`).join('');
+        const addable = cands.filter(o => o.id !== c.id && !(tp.subjects || []).some(s => s.id === o.id));
+        const addSel = addable.length
+          ? `<select class="tp-addsubj" onchange="addTapeSubject('${tp.id}','${c.id}',this)"><option value="">+ also featuring…</option>${addable.map(o => `<option value="${o.id}">${esc(o.name)}${o.number ? ` (#${esc(o.number)})` : ''}</option>`).join('')}</select>`
+          : '';
+        return `<div class="tp-item">
+          <div class="tp-row">
+            <button class="tp-play" onclick="openVideo('${c.id}',${i})" title="Play">▶</button>
+            <span class="tp-label">${esc(tp.label || ('Take ' + (i + 1)))}</span>
+            <select class="tp-role" onchange="setTapeRole('${tp.id}','${c.id}',this.value)" title="Which role was this the read for?">
+              <option value="">— read for —</option>${roleOpts(tp.roleId)}
+            </select>
+            <button class="tp-del" title="Remove tape" onclick="deleteTape('${tp.id}','${c.id}')">✕</button>
+          </div>
+          <div class="tp-also">${alsoChips}${addSel}</div>
+        </div>`;
+      }).join('');
+
+      const flagRow = `<div class="dr-flags">
+        <button class="dr-flag ${c.requested ? 'on' : ''}" onclick="setBool('${c.id}','requested',${c.requested ? 'false' : 'true'})" title="Talent specifically requested by client/agency">${c.requested ? '✓ ' : ''}Requested</button>
+        <button class="dr-flag ${c.minor ? 'on dr-flag--minor' : ''}" onclick="setBool('${c.id}','minor',${c.minor ? 'false' : 'true'})" title="Minor — permits, guardian, chaperone">${c.minor ? '✓ ' : ''}Minor</button>
+      </div>`;
 
       return `
         <div class="dr-top">
@@ -1453,6 +1530,7 @@
               <span class="dr-numlabel">No.</span>
               <input class="dr-num" value="${esc(c.number||'')}" placeholder="—" maxlength="12" onchange="setNumber('${c.id}', this.value)">
             </div>
+            ${flagRow}
             ${video}
           </div>
         </div>
@@ -1485,6 +1563,8 @@
             <div class="d-item"><div class="d-label">Hair</div><div class="d-val">${esc(c.hair)||'—'}</div></div>
             <div class="d-item"><div class="d-label">Eyes</div><div class="d-val">${esc(c.eyes)||'—'}</div></div>
             <div class="d-item"><div class="d-label">Union</div><div class="d-val">${esc(c.union)||'—'}</div></div>
+            <div class="d-item"><div class="d-label">Date of birth</div><input class="d-inp" value="${esc(c.dob||'')}" placeholder="—" onchange="setField('${c.id}','dob',this.value)"></div>
+            ${c.minor ? `<div class="d-item"><div class="d-label">Guardian</div><input class="d-inp" value="${esc(c.guardian||'')}" placeholder="name / contact" onchange="setField('${c.id}','guardian',this.value)"></div>` : ''}
             <div class="d-item d-full"><div class="d-label">Availability</div><div class="d-val avail-tags">${availHtml||'—'}</div></div>
             ${c.note ? `<div class="d-item d-full"><div class="d-label">Note</div><div class="dr-note">${esc(c.note)}</div></div>` : ''}
           </div>
@@ -1683,7 +1763,7 @@
         if (r.status === 401) { toLogin(); return; }
         if (!r.ok) throw new Error('http_' + r.status);
         const m = await r.json();
-        c.tapes = c.tapes || []; c.tapes.push({ id: m.id, key: m.key, label: m.label || '' });
+        c.tapes = c.tapes || []; c.tapes.push({ id: m.id, key: m.key, label: m.label || '', roleId: m.roleId || '', subjects: m.subjects || [{ id: c.id, name: c.name, number: c.number || '' }] });
         if (!document.getElementById('dr-back').classList.contains('hidden')) openDrawer(candId);
         render();
         toast('Tape uploaded.');
@@ -1719,6 +1799,75 @@
         if (e.message === 'auth') return;
         alert('Could not save the number.');
       }
+    }
+
+    // Boolean flags (minor / requested) — persisted, then re-render cards + drawer.
+    async function setBool(id, field, on) {
+      const c = byId(id); if (!c) return;
+      try {
+        await api.send('PUT', '/api/casting/candidates/' + id, { [field]: !!on });
+        c[field] = !!on;
+        render();
+        if (!document.getElementById('dr-back').classList.contains('hidden')) openDrawer(id);
+      } catch (e) { if (e.message === 'auth') return; toast('Could not save.', true); }
+    }
+
+    // Reload the board then re-open the drawer — used after tape role/subject edits,
+    // which change what appears on OTHER candidates too (a shared tape).
+    async function refreshDrawer(candId) { await loadBoard(); openDrawer(candId); }
+    // Which role a tape was the read for.
+    async function setTapeRole(mediaId, candId, roleId) {
+      try { await api.send('PUT', '/api/casting/media/' + mediaId, { roleId }); await refreshDrawer(candId); }
+      catch (e) { if (e.message !== 'auth') toast('Could not set the tape role.', true); }
+    }
+    // Add / remove a co-subject (a paired / chemistry read features more than one actor).
+    async function addTapeSubject(mediaId, candId, sel) {
+      const sid = sel.value; if (!sid) return;
+      try { await api.send('POST', '/api/casting/media/' + mediaId + '/subjects', { candidateId: sid }); await refreshDrawer(candId); }
+      catch (e) { if (e.message !== 'auth') toast('Could not add the co-subject.', true); }
+    }
+    async function removeTapeSubject(mediaId, candId, sid) {
+      try { await api.send('DELETE', '/api/casting/media/' + mediaId + '/subjects/' + sid); await refreshDrawer(candId); }
+      catch (e) { if (e.message !== 'auth') toast('Could not remove the co-subject.', true); }
+    }
+
+    // ── Session metadata (casting house, session/shoot/fitting dates, location) ──
+    let sessionEditing = false;
+    function toggleSessionEdit() { sessionEditing = !sessionEditing; render(); }
+    async function saveSession() {
+      const g = id => (document.getElementById(id)?.value || '').trim();
+      const body = { job: JOB, castingHouse: g('sess-house'), castingDate: g('sess-cdate'),
+        shootDates: g('sess-shoot'), fittingDate: g('sess-fit'), sessionLocation: g('sess-loc') };
+      try {
+        const r = await api.send('PUT', '/api/casting/project', body);
+        board.project = Object.assign(board.project || {}, r);
+        sessionEditing = false; render();
+        toast('Session details saved.');
+      } catch (e) { if (e.message === 'auth') return; toast('Could not save session details.', true); }
+    }
+    function sessionBar() {
+      const p = board.project || {};
+      const bits = [
+        ['Casting', p.castingHouse], ['Session', p.castingDate],
+        ['Shoot', (p.shootDates || '').split(',').map(s => s.trim()).filter(Boolean).join(' · ')],
+        ['Fitting', p.fittingDate], ['Location', p.sessionLocation],
+      ].filter(([, v]) => v);
+      if (sessionEditing) {
+        return `<div class="sess sess--edit">
+          <div class="sess__grid">
+            <label><span>Casting house / CD</span><input id="sess-house" value="${esc(p.castingHouse || '')}" placeholder="e.g. Steven Mann CDC"></label>
+            <label><span>Session date</span><input id="sess-cdate" value="${esc(p.castingDate || '')}" placeholder="e.g. 2019-03-20"></label>
+            <label><span>Shoot date(s)</span><input id="sess-shoot" value="${esc(p.shootDates || '')}" placeholder="comma-separated e.g. Mar 28, Mar 29"></label>
+            <label><span>Fitting date</span><input id="sess-fit" value="${esc(p.fittingDate || '')}" placeholder="e.g. 2019-03-27"></label>
+            <label class="sess__wide"><span>Session location</span><input id="sess-loc" value="${esc(p.sessionLocation || '')}" placeholder="e.g. 26 Logan Ave, Toronto"></label>
+          </div>
+          <div class="sess__actions"><button class="sess__save" onclick="saveSession()">Save</button><button class="sess__cancel" onclick="toggleSessionEdit()">Cancel</button></div>
+        </div>`;
+      }
+      const chips = bits.length
+        ? bits.map(([k, v]) => `<span class="sess__chip"><span class="sess__k">${k}</span>${esc(v)}</span>`).join('')
+        : `<span class="sess__empty">No session details yet</span>`;
+      return `<div class="sess"><div class="sess__chips">${chips}</div><button class="sess__edit" onclick="toggleSessionEdit()" title="Edit session details">✎ Session</button></div>`;
     }
 
     // ── CSV import ──────────────────────────────────────────────
@@ -1838,9 +1987,9 @@
 
     // ── video lightbox (playlist across an actor's takes) ──
     let lbCand = null, lbIdx = 0;
-    function openVideo(id) {
+    function openVideo(id, startIdx) {
       const c = byId(id); if (!c) return;
-      lbCand = c; lbIdx = 0;
+      lbCand = c; lbIdx = startIdx || 0;
       renderLightbox();
       document.getElementById('lightbox').classList.remove('hidden');
     }
@@ -1858,8 +2007,11 @@
       const takes = tapes.length > 1
         ? `<div class="lb-takes">${tapes.map((tp, i) => `<button class="lb-take${i === lbIdx ? ' on' : ''}" onclick="setTake(${i})">${esc(tp.label || ('Take ' + (i + 1)))}</button>`).join('')}</div>`
         : '';
+      const others = (t.subjects || []).filter(s => s.id !== c.id);
+      const also = others.length ? `<span class="lb-also"> · with ${others.map(s => esc(s.name) + (s.number ? ` #${esc(s.number)}` : '')).join(', ')}</span>` : '';
+      const forRole = t.roleId ? (roleById(t.roleId) ? ` · ${esc(roleById(t.roleId).name)}` : '') : '';
       inner.innerHTML = `<div class="lb-frame"><video controls autoplay playsinline src="/api/casting/media?key=${encodeURIComponent(t.key)}"></video></div>
-        <div class="lb-cap">${esc(c.name)}${c.number ? ` · #${esc(c.number)}` : ''} — ${esc(label)}</div>${takes}`;
+        <div class="lb-cap">${esc(c.name)}${c.number ? ` · #${esc(c.number)}` : ''} — ${esc(label)}${forRole}${also}</div>${takes}`;
     }
     function closeVideo(e) {
       if (e && e.target.tagName === 'VIDEO') return;

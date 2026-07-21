@@ -18,6 +18,7 @@ module.exports = {
   candidateId:  () => 'c_' + rand(10),
   assignmentId: () => 'a_' + rand(10),
   mediaId:      () => 'm_' + rand(10),
+  mediaSubjectId: () => 'ms_' + rand(10),
   comboId:      () => 'cb_' + rand(9),
   comboSlotId:  () => 'cs_' + rand(9),
   pageId:       () => 'pg_' + rand(9),

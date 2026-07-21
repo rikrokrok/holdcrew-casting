@@ -17,7 +17,7 @@ const pipeline = require('./pipeline');
 const { mediaKey } = require('./tenant');
 const { serveMedia, writeBuffer, writeFromFile, removeLocal } = require('./media');
 const { optimizeImage } = require('./imaging');
-const { projectId, roleId, candidateId, assignmentId, mediaId, comboId, comboSlotId, rand } = require('./ids');
+const { projectId, roleId, candidateId, assignmentId, mediaId, mediaSubjectId, comboId, comboSlotId, rand } = require('./ids');
 
 const router = express.Router();
 
@@ -78,6 +78,10 @@ function toCand(row) {
     hair: row.hair || '',
     eyes: row.eyes || '',
     union: row.union_status || '',
+    dob: row.dob || '',
+    minor: !!row.minor,
+    guardian: row.guardian || '',
+    requested: !!row.requested,
     avail: { travel: row.avail_travel || '', fitting: row.avail_fitting || '', shoot: row.avail_shoot || '' },
     note: row.note || '',
     sessionFee: row.session_fee || '',
@@ -92,9 +96,21 @@ function toCand(row) {
   };
 }
 
-// Tapes for a candidate (ordered), shaped for the front-end.
-const qTapes = db.prepare("SELECT id, key, label FROM casting_media WHERE candidate_id = ? AND kind = 'tape' ORDER BY ord, created_at");
-const tapesFor = (candId) => qTapes.all(candId).map((m) => ({ id: m.id, key: m.key, label: m.label || '' }));
+// Every candidate featured on a tape (owner first via ord), for the "also featuring"
+// line on paired/chemistry reads. Includes number so the client can label by slate.
+const qSubjects = db.prepare(`SELECT s.candidate_id AS id, c.name, c.number
+  FROM casting_media_subjects s JOIN casting_candidates c ON c.id = s.candidate_id
+  WHERE s.media_id = ? ORDER BY s.ord, c.name`);
+const subjectsFor = (mediaId) => qSubjects.all(mediaId).map((s) => ({ id: s.id, name: s.name, number: s.number || '' }));
+
+// Tapes a candidate appears in (as owner OR co-subject), ordered. A tape carries a
+// role_id (which read it was) and its full subject list (multi-actor reads).
+const qTapes = db.prepare(`SELECT m.id, m.key, m.label, m.role_id
+  FROM casting_media m JOIN casting_media_subjects s ON s.media_id = m.id
+  WHERE s.candidate_id = ? AND m.kind = 'tape' ORDER BY m.ord, m.created_at`);
+const tapesFor = (candId) => qTapes.all(candId).map((m) => ({
+  id: m.id, key: m.key, label: m.label || '', roleId: m.role_id || '', subjects: subjectsFor(m.id),
+}));
 
 // Combo (assembled option) row -> API shape { id, grp, name, note, ord, slots:{roleId:candId} }.
 const qComboSlots = db.prepare('SELECT role_id, candidate_id FROM casting_combo_slots WHERE combo_id = ? ORDER BY ord');
@@ -123,6 +139,11 @@ function fromBody(body) {
   set('hair', body.hair);
   set('eyes', body.eyes);
   set('union_status', body.union);
+  set('dob', body.dob);
+  // minor / requested are boolean flags stored as '1'/NULL.
+  if (body.minor !== undefined) out.minor = body.minor ? '1' : null;
+  set('guardian', body.guardian);
+  if (body.requested !== undefined) out.requested = body.requested ? '1' : null;
   set('session_fee', body.sessionFee);
   set('usage_fee', body.usageFee);
   set('usage_terms', body.usageTerms);
@@ -162,13 +183,45 @@ router.get('/board', (req, res) => {
   const pages = db.prepare('SELECT id, name, token, ord FROM casting_pages WHERE project_id = ? ORDER BY ord, created_at').all(p.id)
     .map((pg) => ({ ...pg, items: db.prepare('SELECT COUNT(*) AS n FROM casting_page_items WHERE page_id = ?').get(pg.id).n }));
   res.json({
-    project: { id: p.id, job: p.job, title: p.title },
+    project: {
+      id: p.id, job: p.job, title: p.title,
+      castingHouse: p.casting_house || '', castingDate: p.casting_date || '',
+      shootDates: p.shoot_dates || '', fittingDate: p.fitting_date || '',
+      sessionLocation: p.session_location || '',
+    },
     roles,
     candidates: cands.map((c) => ({ ...toCand(c), assignments: byCand[c.id] || {}, pipeline: pipeByCand[c.id] || {}, tapes: tapesFor(c.id) })),
     combos: combos.map(toCombo),
     pages,
   });
 });
+
+// Project / session metadata (casting house, session + shoot + fitting dates,
+// location) — the runsheet-header facts. Edit by job; create-on-demand like the board.
+const PROJECT_COLS = {
+  title: 'title', castingHouse: 'casting_house', castingDate: 'casting_date',
+  shootDates: 'shoot_dates', fittingDate: 'fitting_date', sessionLocation: 'session_location',
+};
+router.put('/project', (req, res) => {
+  const t = eff(req);
+  const job = String(req.body?.job || '').trim();
+  if (!job) return res.status(400).json({ error: 'job_required' });
+  const p = getOrCreateProject(t, job);
+  const sets = [], vals = [];
+  for (const [k, col] of Object.entries(PROJECT_COLS)) {
+    if (req.body[k] !== undefined) { sets.push(`${col} = ?`); vals.push(String(req.body[k] ?? '')); }
+  }
+  if (sets.length) {
+    db.prepare(`UPDATE casting_projects SET ${sets.join(', ')}, updated_at = datetime('now') WHERE id = ?`).run(...vals, p.id);
+  }
+  const r = db.prepare('SELECT * FROM casting_projects WHERE id = ?').get(p.id);
+  res.json({ id: r.id, job: r.job, title: r.title, castingHouse: r.casting_house || '', castingDate: r.casting_date || '',
+    shootDates: r.shoot_dates || '', fittingDate: r.fitting_date || '', sessionLocation: r.session_location || '' });
+});
+
+// Record a tape's owner as its first subject (ord 0). Idempotent per (media,cand).
+const insSubject = db.prepare('INSERT OR IGNORE INTO casting_media_subjects (id, media_id, candidate_id, tenant, ord) VALUES (?, ?, ?, ?, ?)');
+function addOwnerSubject(mid, candId, tenant) { insSubject.run(mediaSubjectId(), mid, candId, tenant, 0); }
 
 // ── Candidate media (tapes) — attach / list / remove ─────────────────────────
 router.post('/candidates/:id/media', (req, res) => {
@@ -180,16 +233,59 @@ router.post('/candidates/:id/media', (req, res) => {
   const label = String(req.body?.label || '').trim();
   const ord = db.prepare('SELECT COALESCE(MAX(ord), -1) + 1 AS n FROM casting_media WHERE candidate_id = ? AND kind = ?').get(cand.id, kind).n;
   const id = mediaId();
-  db.prepare('INSERT INTO casting_media (id, candidate_id, tenant, project_id, kind, key, label, ord) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(id, cand.id, eff(req), cand.project_id, kind, key, label || null, ord);
-  res.status(201).json({ id, key, label, kind, ord });
+  const roleId2 = String(req.body?.roleId || '').trim() || null;
+  db.prepare('INSERT INTO casting_media (id, candidate_id, tenant, project_id, kind, key, label, ord, role_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, cand.id, eff(req), cand.project_id, kind, key, label || null, ord, roleId2);
+  addOwnerSubject(id, cand.id, eff(req));
+  res.status(201).json({ id, key, label, kind, ord, roleId: roleId2 || '' });
 });
 
 router.delete('/media/:id', (req, res) => {
   const row = db.prepare('SELECT * FROM casting_media WHERE id = ? AND tenant = ?').get(req.params.id, eff(req));
   if (!row) return res.status(404).json({ error: 'media_not_found' });
-  db.prepare('DELETE FROM casting_media WHERE id = ?').run(row.id);
+  db.prepare('DELETE FROM casting_media WHERE id = ?').run(row.id); // subjects cascade
   res.status(204).end();
+});
+
+// Set which role a tape was the read for, and/or relabel it. roleId '' clears it.
+const qMedia = db.prepare('SELECT * FROM casting_media WHERE id = ? AND tenant = ?');
+router.put('/media/:id', (req, res) => {
+  const t = eff(req);
+  const row = qMedia.get(req.params.id, t);
+  if (!row) return res.status(404).json({ error: 'media_not_found' });
+  let roleId2 = row.role_id, label = row.label;
+  if (req.body?.roleId !== undefined) {
+    const rid = String(req.body.roleId || '').trim();
+    if (rid) { const role = qRole.get(rid, t); if (!role || role.project_id !== row.project_id) return res.status(400).json({ error: 'bad_role' }); }
+    roleId2 = rid || null;
+  }
+  if (req.body?.label !== undefined) label = String(req.body.label).trim().slice(0, 60) || null;
+  db.prepare('UPDATE casting_media SET role_id = ?, label = ? WHERE id = ?').run(roleId2, label, row.id);
+  res.json({ id: row.id, roleId: roleId2 || '', label: label || '', subjects: subjectsFor(row.id) });
+});
+
+// Add a co-subject to a tape (a paired / chemistry read features >1 candidate).
+router.post('/media/:id/subjects', (req, res) => {
+  const t = eff(req);
+  const row = qMedia.get(req.params.id, t);
+  if (!row) return res.status(404).json({ error: 'media_not_found' });
+  const cid = String(req.body?.candidateId || '').trim();
+  const cand = qCand.get(cid, t);
+  if (!cand || cand.project_id !== row.project_id) return res.status(400).json({ error: 'bad_candidate' });
+  const ord = db.prepare('SELECT COALESCE(MAX(ord), -1) + 1 AS n FROM casting_media_subjects WHERE media_id = ?').get(row.id).n;
+  insSubject.run(mediaSubjectId(), row.id, cid, t, ord);
+  res.status(201).json({ id: row.id, subjects: subjectsFor(row.id) });
+});
+
+// Remove a co-subject. The owner (casting_media.candidate_id) can't be removed —
+// that's the tape's home; delete the tape instead.
+router.delete('/media/:id/subjects/:candidateId', (req, res) => {
+  const t = eff(req);
+  const row = qMedia.get(req.params.id, t);
+  if (!row) return res.status(404).json({ error: 'media_not_found' });
+  if (req.params.candidateId === row.candidate_id) return res.status(400).json({ error: 'cannot_remove_owner' });
+  db.prepare('DELETE FROM casting_media_subjects WHERE media_id = ? AND candidate_id = ?').run(row.id, req.params.candidateId);
+  res.json({ id: row.id, subjects: subjectsFor(row.id) });
 });
 
 // ── Headshot upload — the raw image body is written to the local media store ──
@@ -255,10 +351,12 @@ router.post('/candidates/:id/tape', (req, res) => {
       writeFromFile(key, tmp);   // moves tmp into the local store (Wasabi retired)
       const id = mediaId();
       const lbl = label || `Take ${ord + 1}`;
-      db.prepare("INSERT INTO casting_media (id, candidate_id, tenant, project_id, kind, key, label, ord) VALUES (?, ?, ?, ?, 'tape', ?, ?, ?)")
-        .run(id, cand.id, t, cand.project_id, key, lbl, ord);
+      const rid = String(req.query.role || '').trim() || null;
+      db.prepare("INSERT INTO casting_media (id, candidate_id, tenant, project_id, kind, key, label, ord, role_id) VALUES (?, ?, ?, ?, 'tape', ?, ?, ?, ?)")
+        .run(id, cand.id, t, cand.project_id, key, lbl, ord, rid);
+      addOwnerSubject(id, cand.id, t);
       done = true;
-      res.status(201).json({ id, key, label: lbl, ord });
+      res.status(201).json({ id, key, label: lbl, ord, roleId: rid || '', subjects: subjectsFor(id) });
     } catch (e) {
       fail(502, 'upload_failed');
     } finally {

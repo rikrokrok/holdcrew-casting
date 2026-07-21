@@ -154,6 +154,28 @@ for (const col of ['session_fee', 'usage_fee', 'usage_terms']) {
   }
 }
 
+// Minor / age (finding: commercial sessions routinely include children — "Minor
+// Division" agency talent — which is legally load-bearing: permits, guardian,
+// chaperone). dob = free-text date; minor = '1' flag (NULL/'' = adult/unknown);
+// guardian = free-text guardian name/contact. Idempotent.
+// Plus `requested` — talent specifically requested by client/agency (the runsheet's
+// "REQUEST" marker); distinct from `source` (which is DB-row provenance).
+for (const col of ['dob', 'minor', 'guardian', 'requested']) {
+  if (!db.prepare('PRAGMA table_info(casting_candidates)').all().some((c) => c.name === col)) {
+    db.exec(`ALTER TABLE casting_candidates ADD COLUMN ${col} TEXT`);
+  }
+}
+
+// Job / session metadata (finding: the runsheet header carries real production
+// facts the model had no home for — casting house / CD, casting-session date,
+// shoot date(s) [often MULTIPLE days], fitting date, session location). All
+// free-text; shoot_dates holds a CSV of dates (HoldCrew multi-date idiom). Idempotent.
+for (const col of ['casting_house', 'casting_date', 'shoot_dates', 'fitting_date', 'session_location']) {
+  if (!db.prepare('PRAGMA table_info(casting_projects)').all().some((c) => c.name === col)) {
+    db.exec(`ALTER TABLE casting_projects ADD COLUMN ${col} TEXT`);
+  }
+}
+
 // HoldCrew linkage: a Held/Booked candidate is promoted into that company's
 // HoldCrew Job Log via the v3-talent-save webhook, which authenticates with the
 // company's registry slug + token. ONE slug — the casting tenant slug IS the
@@ -213,6 +235,41 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_media_candidate ON casting_media(candidate_id);
   CREATE INDEX IF NOT EXISTS idx_media_project ON casting_media(project_id);
 `);
+
+// Which role a tape was the read FOR (finding: a candidate who reads for two roles
+// has two tapes, but nothing recorded which read was which). NULL = unspecified.
+// candidate_id stays the tape's OWNER (uploader / primary subject). Idempotent.
+if (!db.prepare('PRAGMA table_info(casting_media)').all().some((c) => c.name === 'role_id')) {
+  db.exec('ALTER TABLE casting_media ADD COLUMN role_id TEXT');
+}
+
+// Multi-actor tapes (finding: a tape can feature MORE THAN ONE candidate — the
+// paired / "sandwich" chemistry reads, e.g. Roommate Sandwich's X.A + X.B on one
+// tape — but casting_media.candidate_id is a single FK). This join table lists
+// every candidate featured on a tape; the owner (casting_media.candidate_id) is
+// always ord 0. A candidate's tapes = every media row they're a subject of.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS casting_media_subjects (
+    id           TEXT PRIMARY KEY,
+    media_id     TEXT NOT NULL REFERENCES casting_media(id) ON DELETE CASCADE,
+    candidate_id TEXT NOT NULL REFERENCES casting_candidates(id) ON DELETE CASCADE,
+    tenant       TEXT NOT NULL,
+    ord          INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (media_id, candidate_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_media_subjects_media ON casting_media_subjects(media_id);
+  CREATE INDEX IF NOT EXISTS idx_media_subjects_cand  ON casting_media_subjects(candidate_id);
+`);
+// One-time backfill: seed a subject row (the owner) for every existing tape/headshot
+// so subject-based tape listing sees all pre-existing media. Gated on user_version.
+if (db.pragma('user_version', { simple: true }) < 2) {
+  const { mediaSubjectId } = require('./ids');
+  const rows = db.prepare('SELECT id, candidate_id, tenant FROM casting_media').all();
+  const ins = db.prepare('INSERT OR IGNORE INTO casting_media_subjects (id, media_id, candidate_id, tenant, ord) VALUES (?, ?, ?, ?, 0)');
+  db.transaction(() => { for (const r of rows) ins.run(mediaSubjectId(), r.id, r.candidate_id, r.tenant); })();
+  db.pragma('user_version = 2');
+  if (rows.length) console.log(`[migrate] media_subjects owner-backfilled for ${rows.length} media row(s)`);
+}
 
 // Combinations ("combos" / groups): named, freely-labelled assembled options —
 // one actor per role — for presenting the client alternative casts (e.g. an
