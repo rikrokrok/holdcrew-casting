@@ -78,6 +78,47 @@ their current session-day tooling is unknown.
 3. Would Sarah run one session through a wizard herself — or should the first one be
    concierge (us importing, them watching)?
 
+## Lessons from the 2026-07-21/22 build session (NESQUIK live)
+1. **Casting data is many-to-many everywhere.** Every "one X per Y" assumption broke against
+   the real corpus: one role per actor (secondary reads), one actor per tape (pairs), one
+   pick per role in combos (roommate pairs). Model lists + optional tags, not slots.
+2. **The review rhythm is the product.** Eric's flow — face → arrows → tape → shortlist —
+   at keyboard speed reshaped the UI more than any feature list. Casting is visual triage.
+3. **"Unimportable" documents usually aren't.** The 31-71 headsheets were fully structured
+   (slate numbers hand-circled, pair letters included) — the structure was in ink, and
+   vision-reading recovered 85/85. Extraction confidence should be earned per-corpus, not
+   assumed away.
+4. **Combo = sketchpad, board = truth.** Hypotheses (combos, role retags inside them) must
+   not write through to pipeline state until deliberately committed.
+
+## Data observed in the corpora but NOT yet modeled (candidates, not commitments)
+- **Conflicts** — "list any competitive products on air" (info sheet). Legally/booking
+  critical; today it'd drown in `note`.
+- **Union status** — ACTRA/UDA/non + member # (info sheet). Drives rates and paperwork.
+- **Availability per phase** — fit/shoot/travel yes-no + issues (info sheet).
+- **Sizes/wardrobe block** — height…shoes (info sheet). Eric ruled structured attributes →
+  `note` for now; revisit only if a fittings function materializes.
+- **Deal terms per role/project** — usage ("1 YEAR INTERNET NA"), session/usage rates,
+  per-role buyouts (booking sheet). Candidate has fee placeholders; project/role-level
+  terms don't exist.
+- **Callbacks as a session dimension** — tapes belong to a session (first call vs callback);
+  today there's one casting_date and undifferentiated tapes. Wait for a real callback corpus.
+- **Agent/agency as an entity** — agencies are free text per candidate; a booking loop
+  (offers to agents) needs contactable agents.
+
+## Function candidates (in rough leverage order)
+1. **Client feedback on lookbooks** — present.html is passive; let the client tick ✓/✗ or
+   comment per option, flowing back as Client-approved. Kills the email round-trip that
+   exists today between Eric and his clients.
+2. **Talent availability check / hold via agents** — HoldCrew's proven one-tap respond loop,
+   pointed at agents ("is X available Mar 28-29?"). The casting twin of crew holds; the
+   strategic bridge between casting and the Job Log.
+3. **Import wizard** (Phase 1 above) — the generalized NESQUIK extractor with a review grid.
+4. **Filter/search on General Call** — 85 faces is fine to scan; 200 needs name/agency/flag
+   filtering. Cheap.
+5. **Generate the booking sheet** — Mann hand-assembles theirs; we hold the data to emit it.
+   Strong Phase-1 carrot for the CD side.
+
 ## Non-goals (carried forward, still right)
 No agent interface, no breakdowns out, no fighting Breakdown Services / Casting Workbook for
 the submission layer. The seam is session → selects → presentation → booking → production.
