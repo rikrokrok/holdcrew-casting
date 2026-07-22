@@ -53,6 +53,13 @@ hand your clients the moment it wraps."
 `mann.casting.holdcrew.com`. New tenant *type*: **casting house** (multi-client, vs today's
 production-company tenants). The wizard = drop zone (docs + videos + whatever) → Claude
 extraction → an editable **review grid** (the runsheet, reborn) → commit to board.
+**Shape rule (2026-07-22, feeds the talent layer): extraction output is TWO layers —
+identity (who: name/agency/contact/dob/union) and participation (this job: slate #, roles,
+tapes, flags, OKs) — never fused.** import-nesquik.js already parses them separately and
+only flattens at the final write; the wizard keeps them separate end-to-end, so when the
+talent library exists the last step becomes match-or-create person → attach participation
+(review grid grows a dedupe confirm: "same Marc Gammal as job X?"), and shadow profiles
+fall out for free — a shadow profile IS an unclaimed identity record.
 Mann's carrot: the moment a session is loaded, *every* client deliverable is done — lookbook
 links, requested/minor flags, paired reads, archive. Kills their post-session package assembly.
 CDs free (supply side, like crew); production is the payer — consistent with the subscription
