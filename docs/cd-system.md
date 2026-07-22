@@ -140,6 +140,14 @@ fight (agents/CDs own the pipe, June non-goal stands). The wedge:
 Sequence: after Mann Phase 0/1 — the talent-library refactor is the prerequisite and the
 import seam is the seeder.
 
+**Funding the free tier (2026-07-22):** ads considered and rejected — serving costs are
+pennies per actor (Bunny storage/egress, low-traffic professional pages; 10k actors ≈
+low hundreds $/mo), audience is high-value/low-volume (bad CPM math), and ads on a
+performance page or lookbook destroy the polish that beats Casting Workbook. Treat the
+free tier as CAC for the production-paying side. If actor-side revenue is ever wanted:
+caps+transcode (Reels 600MB pattern) → freemium pro tier (longer reels, domain,
+analytics) → at most an in-dashboard industry directory. Never ads on public surfaces.
+
 ## Non-goals (carried forward, still right)
 No agent interface, no breakdowns out, no fighting Breakdown Services / Casting Workbook for
 the submission layer. The seam is session → selects → presentation → booking → production.
