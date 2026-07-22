@@ -119,6 +119,27 @@ their current session-day tooling is unknown.
 5. **Generate the booking sheet** — Mann hand-assembles theirs; we hold the data to emit it.
    Strong Phase-1 carrot for the CD side.
 
+## The talent layer — free actor profiles (angle, 2026-07-22)
+Incumbents: Casting Workbook (Toronto's pipe — actors PAY for profiles/media), Actors
+Access/Breakdown, Casting Networks, Spotlight UK, Backstage. Head-on marketplace = wrong
+fight (agents/CDs own the pipe, June non-goal stands). The wedge:
+- **Talent as persistent entities** — talent library above per-project candidates
+  (projects import *participations*); the CD's institutional memory across jobs.
+- **Claimable profile = the info sheet that fills itself.** Imported sessions seed shadow
+  profiles; the actor claims via link on a job they actually did; every later job asks only
+  for deltas (availability/conflicts/look). Mann already trains actors to fill a per-job
+  link — we remove the re-typing from an existing habit.
+- **Performance page** — public reel + headshots + credits on a token page (Reels/Bunny
+  infra nearly verbatim), the actor's free "performance webpage."
+- **FREE is the strategy, not a discount** (Eric): Casting Workbook's payer IS the actor —
+  they cannot match free without dying. We never needed actor revenue: supply side free
+  forever (crew, talent, now actors), production pays; the actor data feeds the paid side.
+  Caveat that shapes the build: free alone doesn't move the submission pipe (agents force
+  Casting Workbook) — adoption accretes through OUR seam: session import → shadow profile →
+  claim → next session imports itself. No one has to leave the incumbent for it to grow.
+Sequence: after Mann Phase 0/1 — the talent-library refactor is the prerequisite and the
+import seam is the seeder.
+
 ## Non-goals (carried forward, still right)
 No agent interface, no breakdowns out, no fighting Breakdown Services / Casting Workbook for
 the submission layer. The seam is session → selects → presentation → booking → production.
