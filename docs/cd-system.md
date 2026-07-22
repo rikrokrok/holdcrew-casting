@@ -132,6 +132,11 @@ Access/Breakdown, Casting Networks, Spotlight UK, Backstage. Head-on marketplace
 fight (agents/CDs own the pipe, June non-goal stands). The wedge:
 - **Talent as persistent entities** — talent library above per-project candidates
   (projects import *participations*); the CD's institutional memory across jobs.
+  **Lives on the CASTING-HOUSE tenant, not production** (Eric 2026-07-22): recurrence is
+  what makes matching worthwhile — Mann sees the whole Toronto pool cycle through; a
+  production company casts too rarely to need a DB. Production tenants just receive clean
+  sessions; match-or-create runs in the Mann-side wizard; claimed actor profiles sit above
+  all casting houses (actor-owned, consent via claim).
 - **Claimable profile = the info sheet that fills itself.** Imported sessions seed shadow
   profiles; the actor claims via link on a job they actually did; every later job asks only
   for deltas (availability/conflicts/look). Mann already trains actors to fill a per-job
