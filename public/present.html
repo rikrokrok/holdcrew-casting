@@ -29,13 +29,12 @@
   .subrole{font-family:var(--fm);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--amber-dim);margin:22px 0 12px}
 
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
-  .actor{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
-  .actor__media{position:relative;width:100%;aspect-ratio:3/4;background:var(--surface-raised)}
+  .actor{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;cursor:pointer;transition:border-color .12s,transform .08s}
+  .actor:hover{border-color:var(--subtle)}
+  .actor:active{transform:scale(.99)}
+  .actor__media{position:relative;width:100%;aspect-ratio:3/4;background:var(--surface-raised);overflow:hidden}
   .actor__media img,.actor__media video{width:100%;height:100%;object-fit:cover;display:block;background:#000}
-  .actor__media video{object-fit:contain}
-  .actor__play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;cursor:pointer;background:linear-gradient(transparent 55%,rgba(0,0,0,.55))}
-  .actor__play span{width:52px;height:52px;border-radius:50%;background:rgba(245,166,35,.94);color:#000;display:flex;align-items:center;justify-content:center;font-size:18px;padding-left:4px;box-shadow:0 6px 22px rgba(0,0,0,.5)}
-  .actor__notape{position:absolute;left:0;right:0;bottom:0;font-family:var(--fm);font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:rgba(0,0,0,.55);padding:5px;text-align:center}
+  .actor__tapecount{position:absolute;left:8px;bottom:8px;font-family:var(--fm);font-size:9px;letter-spacing:.05em;text-transform:uppercase;color:#fff;background:rgba(0,0,0,.6);border-radius:999px;padding:4px 10px}
   .actor__body{padding:11px 13px 13px}
   .actor__name{font-size:16px;font-weight:600;line-height:1.15}
   .actor__tag{font-family:var(--fm);font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--amber-dim);border:1px solid var(--amber-dim);border-radius:20px;padding:2px 8px;margin-top:7px;display:inline-block}
@@ -43,6 +42,17 @@
   .actor__take{font-family:var(--fm);font-size:10px;letter-spacing:.04em;color:var(--subtle);background:none;border:1px solid var(--border);border-radius:999px;padding:4px 10px;cursor:pointer}
   .actor__take:hover{color:var(--text);border-color:var(--subtle)}
   .actor__take.on{color:#000;background:var(--amber);border-color:var(--amber);font-weight:600}
+
+  .lb-back{position:fixed;inset:0;background:rgba(0,0,0,.86);z-index:500;display:flex;align-items:flex-start;justify-content:center;padding:5vh 20px;overflow-y:auto}
+  .lb-back.hidden{display:none}
+  .lb{background:var(--surface);border:1px solid var(--border);border-radius:14px;max-width:440px;width:100%;overflow:hidden;position:relative}
+  .lb-close{position:absolute;top:10px;right:10px;background:rgba(0,0,0,.55);color:#fff;border:none;border-radius:50%;width:32px;height:32px;font-size:20px;line-height:1;cursor:pointer;z-index:2}
+  .lb-close:hover{color:var(--amber)}
+  .lb-media{position:relative;width:100%;aspect-ratio:3/4;background:#000;overflow:hidden}
+  .lb-media img{width:100%;height:100%;object-fit:cover;display:block}
+  .lb-media video{width:100%;height:100%;object-fit:contain;display:block;background:#000}
+  .lb-info{padding:18px 20px 20px}
+  .lb-name{font-family:var(--fd);font-size:30px;letter-spacing:.03em;line-height:.95}
 
   .combo{border:1px solid var(--border);border-radius:14px;background:var(--surface);padding:20px 20px 22px;margin-bottom:24px}
   .combo__head{display:flex;align-items:baseline;gap:10px;margin-bottom:16px}
@@ -60,40 +70,67 @@
 </head>
 <body>
 <div id="app"><div class="state"><div class="state__s">Loading…</div></div></div>
+<div class="lb-back hidden" id="lb-back" onclick="closeLB(event)">
+  <div class="lb" onclick="event.stopPropagation()">
+    <button class="lb-close" onclick="closeLB()">&times;</button>
+    <div class="lb-media" id="lb-media"></div>
+    <div class="lb-info" id="lb-info"></div>
+  </div>
+</div>
 <script>
   const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const TOKEN = location.pathname.split('/').filter(Boolean).pop();
   const media = key => key ? `/present/${TOKEN}/media?key=${encodeURIComponent(key)}` : '';
   const dice = name => `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent((name||'').trim())}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf`;
+  // Same crop the producer set on the board (drag-to-reframe + zoom) — the
+  // client sees the identical framing, just bigger in the lightbox, not a re-crop.
+  const framingStyle = a => `object-position:${(a && a.headshotPos) || '50% 50%'};transform:scale(${(a && a.headshotScale) || 1})`;
 
+  // Cards are click-to-enlarge: the grid tile is just a static photo + name,
+  // and clicking it opens a lightbox with a bigger headshot and (if the actor
+  // has tapes) a take switcher to play them right there — a better look than
+  // squinting at a 210px grid tile, and no autoplaying video clutter on the grid.
+  let LB_ITEMS = [];
   function actorCard(a, opts = {}) {
+    const idx = LB_ITEMS.length; LB_ITEMS.push({ a, opts });
     const photo = a.headshotKey ? media(a.headshotKey) : dice(a.name);
     const roleLine = opts.role ? `<div class="actor__role">${esc(opts.role)}</div>` : '';
     const tag = opts.tag ? `<div class="actor__tag">${esc(opts.tag)}</div>` : '';
     const takes = a.takes || [];
-    let mediaBox, tabs = '';
-    if (takes.length) {
-      mediaBox = `<video preload="none" playsinline poster="${esc(photo)}"><source src="${esc(media(takes[0].key))}"></video>
-        <div class="actor__play" onclick="playTape(this)"><span>▶</span></div>`;
-      if (takes.length > 1) {
-        tabs = `<div class="actor__takes">${takes.map((t, i) => `<button class="actor__take${i === 0 ? ' on' : ''}" onclick="switchTake(this,'${esc(media(t.key))}')">${esc(t.label || ('Take ' + (i + 1)))}</button>`).join('')}</div>`;
-      }
-    } else {
-      mediaBox = `<img src="${esc(photo)}" alt="${esc(a.name)}" loading="lazy"><div class="actor__notape">No tape</div>`;
-    }
-    return `<div class="actor"><div class="actor__media">${mediaBox}</div>
-      <div class="actor__body">${roleLine}<div class="actor__name">${esc(a.name)}</div>${tag}${tabs}</div></div>`;
-  }
-  function playTape(overlay){ const v = overlay.previousElementSibling; overlay.remove(); v.setAttribute('controls',''); v.play(); }
-  function switchTake(btn, url){
-    const card = btn.closest('.actor');
-    const v = card.querySelector('video');
-    const ov = card.querySelector('.actor__play'); if (ov) ov.remove();
-    v.querySelector('source').src = url; v.load(); v.setAttribute('controls',''); v.play();
-    card.querySelectorAll('.actor__take').forEach(b => b.classList.toggle('on', b === btn));
+    const tapeChip = takes.length
+      ? `<span class="actor__tapecount">▶ ${takes.length > 1 ? takes.length + ' takes' : 'Tape'}</span>`
+      : '';
+    return `<div class="actor" onclick="openLightbox(${idx})">
+      <div class="actor__media"><img src="${esc(photo)}" alt="${esc(a.name)}" loading="lazy" style="${esc(framingStyle(a))}">${tapeChip}</div>
+      <div class="actor__body">${roleLine}<div class="actor__name">${esc(a.name)}</div>${tag}</div></div>`;
   }
 
+  function openLightbox(idx) {
+    const { a, opts } = LB_ITEMS[idx];
+    const photo = a.headshotKey ? media(a.headshotKey) : dice(a.name);
+    const takes = a.takes || [];
+    document.getElementById('lb-media').innerHTML = `<img src="${esc(photo)}" alt="${esc(a.name)}" style="${esc(framingStyle(a))}">`;
+    const roleLine = opts.role ? `<div class="actor__role">${esc(opts.role)}</div>` : '';
+    const tag = opts.tag ? `<div class="actor__tag">${esc(opts.tag)}</div>` : '';
+    const takesHtml = takes.length
+      ? takes.map((t, i) => `<button class="actor__take" onclick="playLBTake(this,'${esc(media(t.key))}')">▶ ${esc(t.label || ('Take ' + (i + 1)))}</button>`).join('')
+      : `<span style="font-family:var(--fm);font-size:11px;color:var(--muted)">No tape submitted</span>`;
+    document.getElementById('lb-info').innerHTML = `${roleLine}<div class="lb-name">${esc(a.name)}</div>${tag}<div class="actor__takes">${takesHtml}</div>`;
+    document.getElementById('lb-back').classList.remove('hidden');
+  }
+  function playLBTake(btn, url) {
+    document.getElementById('lb-media').innerHTML = `<video controls autoplay playsinline src="${esc(url)}"></video>`;
+    document.querySelectorAll('#lb-info .actor__take').forEach(b => b.classList.toggle('on', b === btn));
+  }
+  function closeLB(e) {
+    if (e && e.target !== document.getElementById('lb-back')) return;
+    document.getElementById('lb-back').classList.add('hidden');
+    document.getElementById('lb-media').innerHTML = ''; // stop any playing video
+  }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLB(); });
+
   function render(data){
+    LB_ITEMS = [];
     const app = document.getElementById('app');
     const items = data.items || [];
     if (!items.length){ app.innerHTML = `<div class="state"><div class="state__t">${esc(data.page.name||'Casting')}</div><div class="state__s">This selection is being prepared — check back shortly.</div></div>`; return; }
