@@ -93,6 +93,7 @@ function toCand(row) {
     tapes: [],                 // filled by the board from casting_media
     source: row.source || null,
     generalShortlist: !!row.general_shortlist_at,
+    passed: !!row.passed_at,
   };
 }
 
@@ -436,7 +437,20 @@ router.put('/candidates/:id', (req, res) => {
 router.delete('/candidates/:id', (req, res) => {
   const row = qCand.get(req.params.id, eff(req));
   if (!row) return res.status(404).json({ error: 'candidate_not_found' });
-  db.prepare('DELETE FROM casting_candidates WHERE id = ?').run(row.id); // assignments cascade
+  // Take their media with them — deleting only the row left tapes and headshots
+  // orphaned on disk, invisible and unreclaimable.
+  const keys = db.prepare('SELECT key FROM casting_media WHERE candidate_id = ?').all(row.id)
+    .map((r) => r.key);
+  if (row.headshot_key) keys.push(row.headshot_key);
+  db.transaction(() => {
+    db.prepare('DELETE FROM casting_media_subjects WHERE candidate_id = ? OR media_id IN (SELECT id FROM casting_media WHERE candidate_id = ?)').run(row.id, row.id);
+    db.prepare('DELETE FROM casting_media WHERE candidate_id = ?').run(row.id);
+    db.prepare('DELETE FROM casting_combo_members WHERE candidate_id = ?').run(row.id);
+    db.prepare("DELETE FROM casting_page_items WHERE kind = 'candidate' AND ref_id = ?").run(row.id);
+    db.prepare('DELETE FROM casting_assignments WHERE candidate_id = ?').run(row.id);
+    db.prepare('DELETE FROM casting_candidates WHERE id = ?').run(row.id);
+  })();
+  for (const k of keys) { try { removeLocal(k); } catch (e) { /* already gone */ } }
   res.status(204).end();
 });
 
@@ -453,6 +467,57 @@ router.delete('/candidates/:id/shortlist', (req, res) => {
   if (!row) return res.status(404).json({ error: 'candidate_not_found' });
   db.prepare("UPDATE casting_candidates SET general_shortlist_at = NULL, updated_at = datetime('now') WHERE id = ?").run(row.id);
   res.json({ ok: true, generalShortlist: false });
+});
+
+// ── Pass a person ────────────────────────────────────────────────────────────
+// "We saw them, they're out." Reversible, and deliberately NOT a delete: the
+// record of who was seen is worth keeping when an agency asks next week, and
+// when someone drops out and the mix gets rebuilt.
+router.post('/candidates/:id/pass', (req, res) => {
+  const t = eff(req);
+  if (!qCand.get(req.params.id, t)) return res.status(404).json({ error: 'candidate_not_found' });
+  const on = req.body?.on !== false && req.body?.on !== 'false';
+  db.prepare("UPDATE casting_candidates SET passed_at = ?, updated_at = datetime('now') WHERE id = ?")
+    .run(on ? new Date().toISOString() : null, req.params.id);
+  res.json({ ok: true, passed: on });
+});
+
+// ── Delete a role ────────────────────────────────────────────────────────────
+// (route existed; kept here for the UI that now calls it)
+
+// ── Delete a whole board ─────────────────────────────────────────────────────
+// Visiting ?job=<anything> creates a board, so typos make boards that nothing
+// could remove. Requires the job name typed back, and reports what it took.
+router.delete('/projects/:job', (req, res) => {
+  const t = eff(req);
+  const job = String(req.params.job || '').trim();
+  const p = db.prepare('SELECT * FROM casting_projects WHERE tenant = ? AND job = ?').get(t, job);
+  if (!p) return res.status(404).json({ error: 'board_not_found' });
+  if (String(req.body?.confirm || '').trim().toLowerCase() !== job.toLowerCase()) {
+    return res.status(400).json({ error: 'confirm_mismatch' });
+  }
+  const counts = {
+    candidates: db.prepare('SELECT COUNT(*) n FROM casting_candidates WHERE project_id = ?').get(p.id).n,
+    roles: db.prepare('SELECT COUNT(*) n FROM casting_roles WHERE project_id = ?').get(p.id).n,
+    media: db.prepare('SELECT COUNT(*) n FROM casting_media WHERE project_id = ?').get(p.id).n,
+  };
+  const media = db.prepare('SELECT key FROM casting_media WHERE project_id = ?').all(p.id)
+    .map((r) => r.key)
+    .concat(db.prepare("SELECT headshot_key k FROM casting_candidates WHERE project_id = ? AND headshot_key IS NOT NULL").all(p.id).map((r) => r.k));
+  db.transaction(() => {
+    db.prepare('DELETE FROM casting_combo_members WHERE combo_id IN (SELECT id FROM casting_combos WHERE project_id = ?)').run(p.id);
+    db.prepare('DELETE FROM casting_combos WHERE project_id = ?').run(p.id);
+    db.prepare('DELETE FROM casting_page_items WHERE page_id IN (SELECT id FROM casting_pages WHERE project_id = ?)').run(p.id);
+    db.prepare('DELETE FROM casting_pages WHERE project_id = ?').run(p.id);
+    db.prepare('DELETE FROM casting_media_subjects WHERE media_id IN (SELECT id FROM casting_media WHERE project_id = ?)').run(p.id);
+    db.prepare('DELETE FROM casting_media WHERE project_id = ?').run(p.id);
+    db.prepare('DELETE FROM casting_assignments WHERE project_id = ?').run(p.id);
+    db.prepare('DELETE FROM casting_candidates WHERE project_id = ?').run(p.id);
+    db.prepare('DELETE FROM casting_roles WHERE project_id = ?').run(p.id);
+    db.prepare('DELETE FROM casting_projects WHERE id = ?').run(p.id);
+  })();
+  for (const k of media) { try { removeLocal(k); } catch (e) { /* file already gone */ } }
+  res.json({ ok: true, job, removed: counts });
 });
 
 // ── Assignments (candidate x role + status) ──────────────────────────────────

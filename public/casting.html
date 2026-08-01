@@ -67,10 +67,12 @@
     .cc-rolesel { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.02em; color: var(--text); background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 6px; cursor: pointer; max-width: 58%; }
     .cc-rolesel:hover { border-color: var(--subtle); }
     .cc-rolesel:focus { outline: none; border-color: var(--amber); }
-    .cc-sl { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase; color: #000; background: var(--amber); border: 1px solid var(--amber); border-radius: 999px; padding: 4px 12px; cursor: pointer; font-weight: 600; }
-    .cc-sl:hover { background: #e09520; }
-    .cc-sl--on { color: var(--subtle); background: none; border-color: var(--border); font-weight: 400; }
-    .cc-sl--on:hover { background: none; border-color: var(--amber); color: var(--amber); }
+    /* Amber = shortlisted. The invitation to act is the quiet one; the state
+       you've chosen is the loud one, not the other way round. */
+    .cc-sl { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--subtle); background: none; border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; cursor: pointer; font-weight: 400; }
+    .cc-sl:hover { color: var(--amber); border-color: var(--amber); }
+    .cc-sl--on { color: #000; background: var(--amber); border-color: var(--amber); font-weight: 600; }
+    .cc-sl--on:hover { background: #e09520; color: #000; }
     .cc-rolename { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--amber); }
     .cc-norole { font-family: var(--font-mono); font-size: 9.5px; color: var(--muted); font-style: italic; }
     .cc-noroles { font-family: var(--font-mono); font-size: 9px; color: var(--muted); font-style: italic; }
@@ -120,6 +122,32 @@
     /* ── detail drawer (shared by both tabs) ── */
     .modal-back { position: fixed; inset: 0; background: rgba(0,0,0,0.82); z-index: 200; display: flex; align-items: flex-start; justify-content: center; padding: 1.5rem 1rem; overflow-y: auto; }
     .modal-back.hidden { display: none; }
+    /* A passed person stays visible — the record of who we saw is worth keeping —
+       but reads as out of the running. */
+    .cc-card.is-passed .cc-photo img { opacity: 0.25; filter: grayscale(0.6); }
+    .cc-card.is-passed .cc-body { opacity: 0.55; }
+    .cc-card.is-passed:hover .cc-photo img { opacity: 0.6; }
+    .cc-pass { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%;
+               border: 1px solid var(--border); background: rgba(0,0,0,0.62); color: var(--subtle);
+               cursor: pointer; font-size: 12px; line-height: 1; }
+    .cc-pass:hover { color: var(--amber); border-color: var(--amber); }
+    .cc-passed { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%);
+                 text-align: center; font-family: var(--font-mono); font-size: 11px;
+                 letter-spacing: 0.18em; text-transform: uppercase; color: var(--text);
+                 background: rgba(0,0,0,0.55); padding: 5px 0; }
+    .dr-standing { display: flex; gap: 8px; }
+    .dr-pass, .dr-del { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em;
+      padding: 8px 14px; border-radius: 4px; cursor: pointer; background: var(--surface-raised);
+      border: 1px solid var(--border); color: var(--subtle); }
+    .dr-pass:hover, .dr-pass.on { color: var(--amber); border-color: var(--amber); }
+    .dr-del:hover { color: #e06666; border-color: #e06666; }
+    .dr-hint { margin-top: 8px; font-size: 0.78rem; color: var(--subtle); }
+    .role-del { margin-left: 10px; background: none; border: 1px solid var(--border); color: var(--subtle);
+                border-radius: 999px; width: 22px; height: 22px; font-size: 11px; cursor: pointer; }
+    .role-del:hover { color: #e06666; border-color: #e06666; }
+    .add-role-btn.danger:hover { color: #e06666; border-color: #e06666; }
+    .gc-role { font: inherit; font-size: 11px; padding: 5px 8px; color: var(--text);
+               background: var(--surface-raised); border: 1px solid var(--border); border-radius: 4px; }
     .ac-drawer { max-width: 440px; padding: 22px 24px 24px; }
     .ac-title { margin: 0 0 16px; font-size: 1.05rem; letter-spacing: -0.01em; }
     .ac-l { display: block; margin-bottom: 12px; font-family: var(--font-mono); font-size: 10px;
@@ -694,6 +722,18 @@
     // Call only. Everything shortlisted+ (incl. Pass, as a decision record) shows
     // on the Selects board.
     const onSelects = st => !!st && st !== 'submitted';
+    let hidePassed = false;
+
+    async function togglePass(id) {
+      const c = byId(id); if (!c) return;
+      try {
+        const res = await api.send('POST', `/api/casting/candidates/${id}/pass`, { on: !c.passed });
+        c.passed = !!(res && res.passed);
+        render();
+      } catch (e) {
+        if (e.message !== 'auth') alert('Could not update that.');
+      }
+    }
     function statusBadge(code) {
       const m = STATUS[code] || STATUS.shortlist;
       return `<span class="badge badge--${code}">${esc(m.label)}</span>`;
@@ -792,7 +832,14 @@
     function generalView() {
       const actions = `<div class="gc-actions"><button class="btn-import" onclick="openImport()">⇪ Import CSV</button></div>`;
       if (!cands.length) return actions + `<div class="cast-empty"><p>No submissions yet. Import a casting director's export to get started.</p></div>`;
-      return actions + `<div class="cc-grid">${cands.map(generalCard).join('')}</div>`;
+      const nPassed = cands.filter(c => c.passed).length;
+      const shown = hidePassed ? cands.filter(c => !c.passed) : cands;
+      const filter = nPassed
+        ? `<button class="btn-import ${hidePassed ? 'on' : ''}" onclick="hidePassed=!hidePassed;render()">
+             ${hidePassed ? `Show passed (${nPassed})` : `Hide passed (${nPassed})`}</button>`
+        : '';
+      return actions.replace('</div>', filter + '</div>')
+        + `<div class="cc-grid">${shown.map(generalCard).join('')}</div>`;
     }
     // An actor is normally in for ONE role (preassigned from the CSV's Role column
     // or set here). primaryAssignment = that role + its status.
@@ -827,12 +874,15 @@
       const video = nt
         ? `<span class="vchip" onclick="event.stopPropagation();openVideo('${c.id}')"><span class="vchip__play">▶</span>${nt > 1 ? nt + ' tapes' : 'Tape'}</span>`
         : `<span class="vchip vchip--none">No tape</span>`;
-      return `<div class="cc-card" onclick="openDrawer('${c.id}')">
+      return `<div class="cc-card ${c.passed ? 'is-passed' : ''}" onclick="openDrawer('${c.id}')">
         <div class="cc-photo ${isPlaceholder(c)?'is-empty':''}" onclick="event.stopPropagation();openReview('${c.id}')" ondragover="dzOver(event)" ondragleave="dzLeave(event)" ondrop="onPhotoDrop(event,'${c.id}')">
           <img src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy" style="${esc(framingStyle(c))}">
           ${c.number ? `<div class="cc-num">${esc(c.number)}</div>` : ''}
           <div class="cc-flags">${c.requested ? '<span class="cc-flag cc-flag--req" title="Requested talent">REQ</span>' : ''}${c.minor ? '<span class="cc-flag cc-flag--minor" title="Minor — guardian/permit">MINOR</span>' : ''}</div>
           <button class="cc-cam" title="Set headshot" onclick="event.stopPropagation();pickHeadshot('${c.id}')">📷</button>
+          <button class="cc-pass" title="${c.passed ? 'Bring them back in' : 'Pass — seen, not for us'}"
+                  onclick="event.stopPropagation();togglePass('${c.id}')">${c.passed ? '↩' : '✕'}</button>
+          ${c.passed ? '<div class="cc-passed">Passed</div>' : ''}
           <div class="cc-photo__video">${video}</div>
         </div>
         <div class="cc-body">
@@ -915,8 +965,10 @@
         ${pills}
         <button class="add-role-btn" onclick="addRole()">+ Add role</button>
         <button class="add-role-btn" onclick="openAddCandidate()">+ Add candidate</button>
+        <button class="add-role-btn danger" onclick="deleteBoard()">Delete board</button>
       </div>`;
       if (!roles.length) return html + `<div class="cast-empty"><p>Add a role to start building selects.</p></div>`;
+      html += generalCallSection();
       html += roles.map(roleSection).join('');
       html += combosSection();
       html += pagesSection();
@@ -1234,6 +1286,7 @@
           <span class="role-head__char">${esc(r.character || '')}</span>
           <span class="role-head__count">${all.length} in contention${nSel?` · ${nSel} select`:''}${backups.length?` · ${backups.length} backup`:''}</span>
           ${nSel ? `<a class="role-present" onclick="event.stopPropagation();presentRole('${r.id}')">Present to client →</a>` : ''}
+          <button class="role-del" title="Delete this role" onclick="event.stopPropagation();deleteRole('${r.id}')">✕</button>
         </div>
         <div class="role-body">${rows}</div>
       </div>`;
@@ -1259,6 +1312,56 @@
         <div class="sel-status">${statusBadge(c.assignments[roleId])}</div>
       </div>`;
     }
+    // Shortlisted but role-less. The role is often picked late, so these people
+    // used to be invisible: Selects is organised by role, and a General Call
+    // shortlist sets a role-independent flag with no role to file it under.
+    function generalCallSection() {
+      const waiting = cands.filter(c =>
+        c.generalShortlist && !c.passed &&
+        !Object.values(c.assignments || {}).some(onSelects));
+      if (!waiting.length) return '';
+      const rows = waiting.map(c => `<div class="sel-row" onclick="openDrawer('${c.id}')">
+        <img class="sel-thumb" src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy"
+             style="${esc(framingPosStyle(c))}"
+             onclick="event.stopPropagation();openReview('${c.id}')">
+        <div class="sel-main">
+          <div class="sel-name">${esc(c.name)} ${flagPills(c).join('')}</div>
+          <div class="sel-sub">${esc(c.agency || '')} ${(c.tapes || []).length
+            ? `<span class="vchip" onclick="event.stopPropagation();openVideo('${c.id}')"><span class="vchip__play">▶</span>${c.tapes.length > 1 ? c.tapes.length + ' tapes' : 'Tape'}</span>`
+            : '<span class="vchip vchip--none">No tape</span>'}</div>
+        </div>
+        <div class="sel-status">
+          <select class="gc-role" onclick="event.stopPropagation()"
+                  onchange="assignFromGeneral('${c.id}', this.value)">
+            <option value="">Pick a role…</option>
+            ${roles.map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('')}
+          </select>
+        </div>
+      </div>`).join('');
+      return `<div class="role-sec">
+        <div class="role-head" onclick="toggleRole('__general__')">
+          <span class="role-head__chev">▾</span>
+          <span class="role-head__name">General Call</span>
+          <span class="role-head__char">shortlisted, role not picked yet</span>
+          <span class="role-head__count">${waiting.length} waiting</span>
+        </div>
+        <div class="role-body">${rows}</div>
+      </div>`;
+    }
+
+    async function assignFromGeneral(candId, roleId) {
+      if (!roleId) return;
+      try {
+        const res = await api.send('PUT', '/api/casting/assignments',
+          { candidateId: candId, roleId, status: 'shortlist' });
+        const c = byId(candId);
+        if (c) { c.assignments[roleId] = (res && res.status) || 'shortlist'; }
+        render();
+      } catch (e) {
+        if (e.message !== 'auth') alert('Could not assign that role.');
+      }
+    }
+
     function toggleRole(id) {
       if (collapsedRoles.has(id)) collapsedRoles.delete(id); else collapsedRoles.add(id);
       render();
@@ -1339,6 +1442,51 @@
         btn.disabled = false;
       }
       return false;
+    }
+
+    // Real deletes, for mistakes rather than casting decisions — a person who
+    // simply didn't make it should be Passed, which keeps the record.
+    async function deleteCandidate(id) {
+      const c = byId(id); if (!c) return;
+      const n = (c.tapes || []).length;
+      if (!confirm(`Delete ${c.name} permanently?` +
+        (n ? `\n\nTheir ${n} tape${n > 1 ? 's' : ''} and headshot go too.` : '') +
+        `\n\nIf they just didn't make it, use Pass instead — that keeps the record.`)) return;
+      try {
+        await api.send('DELETE', `/api/casting/candidates/${id}`);
+        closeDrawer();
+        await loadBoard();
+        toast(`${c.name} deleted.`);
+      } catch (e) {
+        if (e.message !== 'auth') alert('Could not delete them.');
+      }
+    }
+
+    async function deleteRole(id) {
+      const r = roleById(id); if (!r) return;
+      const n = cands.filter(c => c.assignments && id in c.assignments).length;
+      if (!confirm(`Delete the role "${r.name}"?` +
+        (n ? `\n\n${n} ${n > 1 ? 'people are' : 'person is'} up for it — they stay on the board, they just lose this role.` : ''))) return;
+      try {
+        await api.send('DELETE', `/api/casting/roles/${id}`);
+        await loadBoard();
+        toast(`Role "${r.name}" deleted.`);
+      } catch (e) {
+        if (e.message !== 'auth') alert('Could not delete that role.');
+      }
+    }
+
+    async function deleteBoard() {
+      const typed = prompt(`Delete the whole ${JOB} board?\n\nEveryone on it, their tapes and headshots, roles, combinations and client pages all go, and it cannot be undone.\n\nType ${JOB} to confirm:`);
+      if (!typed) return;
+      try {
+        const r = await api.send('DELETE', `/api/casting/projects/${encodeURIComponent(JOB)}`, { confirm: typed });
+        alert(`Deleted ${r.job}: ${r.removed.candidates} people, ${r.removed.roles} roles, ${r.removed.media} media files.`);
+        location.href = '/';
+      } catch (e) {
+        if (e.message === 'auth') return;
+        alert(e.message === 'confirm_mismatch' ? 'That did not match the board name — nothing was deleted.' : 'Could not delete the board.');
+      }
     }
 
     async function addRole() {
@@ -1766,6 +1914,17 @@
           <div class="dr-sec__label">Casting tapes <span class="dr-sec__count">${(c.tapes||[]).length}</span></div>
           <div class="tp-list">${tapeMgmt || '<div class="tp-empty">No tapes yet.</div>'}</div>
           <button class="tp-upload" onclick="pickTape('${c.id}')">＋ Upload tape</button>
+        </div>
+
+        <div class="dr-sec">
+          <div class="dr-sec__label">Standing</div>
+          <div class="dr-standing">
+            <button class="dr-pass ${c.passed ? 'on' : ''}" onclick="togglePass('${c.id}');closeDrawer()">
+              ${c.passed ? '↩ Bring back in' : '✕ Pass'}</button>
+            <button class="dr-del" onclick="deleteCandidate('${c.id}')">Delete permanently</button>
+          </div>
+          <div class="dr-hint">Pass keeps them on the board, dimmed, with their tapes.
+            Delete is for duplicates and mistakes.</div>
         </div>
 
         <div class="dr-sec">

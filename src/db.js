@@ -145,6 +145,16 @@ if (!db.prepare('PRAGMA table_info(casting_candidates)').all().some((c) => c.nam
   db.exec('ALTER TABLE casting_candidates ADD COLUMN general_shortlist_at TEXT');
 }
 
+// Person-level pass — "we saw them, they're out". The pipeline's `disposition`
+// pass lives on a (candidate x role) assignment, which can't reach anyone who has
+// no role yet (a General Call submission, or a whole board before roles are
+// picked). TEXT timestamp, NULL = still in. Reversible on purpose: a passed
+// candidate keeps their tapes and headshot, they just stop cluttering the board.
+// Idempotent.
+if (!db.prepare('PRAGMA table_info(casting_candidates)').all().some((c) => c.name === 'passed_at')) {
+  db.exec('ALTER TABLE casting_candidates ADD COLUMN passed_at TEXT');
+}
+
 // Usage / buyout / fees — captured at booking, feed HoldCrew Talent (session &
 // usage costs). Placeholder for now (editable + persisted; ride along at Book via
 // v3-talent-save's sessionCost/usageCost columns). Idempotent.
