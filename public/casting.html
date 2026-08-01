@@ -120,6 +120,23 @@
     /* ── detail drawer (shared by both tabs) ── */
     .modal-back { position: fixed; inset: 0; background: rgba(0,0,0,0.82); z-index: 200; display: flex; align-items: flex-start; justify-content: center; padding: 1.5rem 1rem; overflow-y: auto; }
     .modal-back.hidden { display: none; }
+    .ac-drawer { max-width: 440px; padding: 22px 24px 24px; }
+    .ac-title { margin: 0 0 16px; font-size: 1.05rem; letter-spacing: -0.01em; }
+    .ac-l { display: block; margin-bottom: 12px; font-family: var(--font-mono); font-size: 10px;
+            letter-spacing: 0.08em; text-transform: uppercase; color: var(--subtle); }
+    .ac-i { display: block; width: 100%; margin-top: 5px; padding: 8px 10px; font: inherit;
+            font-size: 0.9rem; text-transform: none; letter-spacing: 0; color: var(--text);
+            background: var(--surface-raised); border: 1px solid var(--border); border-radius: 4px; }
+    .ac-i:focus { outline: none; border-color: var(--amber); }
+    .ac-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+    .ac-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }
+    .ac-btn { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; cursor: pointer;
+              padding: 8px 16px; border-radius: 4px; color: var(--subtle);
+              background: var(--surface-raised); border: 1px solid var(--border); }
+    .ac-btn--go { background: var(--amber); border-color: var(--amber); color: #17130a; font-weight: 600; }
+    .ac-btn:hover { color: var(--text); }
+    .ac-btn--go:hover { filter: brightness(1.08); color: #17130a; }
+    .ac-msg { margin-top: 10px; font-size: 0.8rem; color: var(--subtle); }
     .hidden { display: none; }
     .drawer { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); width: 100%; max-width: 560px; overflow: hidden; }
     .dr-top { display: flex; gap: 16px; padding: 18px; border-bottom: 1px solid var(--border); }
@@ -568,6 +585,36 @@
     <div id="cast-body"><div class="loading">Loading…</div></div>
   </main>
 
+  <!-- add a candidate by hand: the board had no way to create a person, only
+       to pick from ones an import had already created -->
+  <div class="modal-back hidden" id="ac-back" onclick="closeAddCandidate(event)">
+    <div class="drawer ac-drawer" onclick="event.stopPropagation()">
+      <h2 class="ac-title">Add candidate</h2>
+      <form id="ac-form" onsubmit="return submitAddCandidate(event)">
+        <label class="ac-l">Name<input class="ac-i" id="ac-name" required autocomplete="off"></label>
+        <label class="ac-l">Role<select class="ac-i" id="ac-role"></select></label>
+        <div class="ac-two">
+          <label class="ac-l">Agency<input class="ac-i" id="ac-agency" autocomplete="off"></label>
+          <label class="ac-l">Agent<input class="ac-i" id="ac-agent" autocomplete="off"></label>
+        </div>
+        <div class="ac-two">
+          <label class="ac-l">Email<input class="ac-i" id="ac-email" autocomplete="off"></label>
+          <label class="ac-l">Phone<input class="ac-i" id="ac-phone" autocomplete="off"></label>
+        </div>
+        <div class="ac-two">
+          <label class="ac-l">Union<input class="ac-i" id="ac-union" placeholder="ACTRA / Non-Union"></label>
+          <label class="ac-l">Pronouns<input class="ac-i" id="ac-pronouns" autocomplete="off"></label>
+        </div>
+        <label class="ac-l">Note<textarea class="ac-i" id="ac-note" rows="2"></textarea></label>
+        <div class="ac-actions">
+          <button type="button" class="ac-btn" onclick="closeAddCandidate()">Cancel</button>
+          <button type="submit" class="ac-btn ac-btn--go" id="ac-go">Add</button>
+        </div>
+        <div class="ac-msg" id="ac-msg"></div>
+      </form>
+    </div>
+  </div>
+
   <!-- candidate detail drawer -->
   <div class="modal-back hidden" id="dr-back" onclick="closeDrawer(event)">
     <div class="drawer" id="drawer" onclick="event.stopPropagation()"></div>
@@ -867,6 +914,7 @@
         <span class="roles-bar__label">Roles</span>
         ${pills}
         <button class="add-role-btn" onclick="addRole()">+ Add role</button>
+        <button class="add-role-btn" onclick="openAddCandidate()">+ Add candidate</button>
       </div>`;
       if (!roles.length) return html + `<div class="cast-empty"><p>Add a role to start building selects.</p></div>`;
       html += roles.map(roleSection).join('');
@@ -1244,6 +1292,55 @@
       if (e && e.target !== document.getElementById('rb-back')) return;
       document.getElementById('rb-back').classList.add('hidden');
     }
+    // ── Add a candidate by hand ───────────────────────────────────────────────
+    // POST /candidates has always existed; nothing in the UI called it, so people
+    // could only arrive via an import script.
+    function openAddCandidate(roleId) {
+      const sel = document.getElementById('ac-role');
+      sel.innerHTML = '<option value="">General Call — no role yet</option>' +
+        roles.map(r => `<option value="${r.id}"${r.id === roleId ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
+      document.getElementById('ac-form').reset();
+      if (roleId) sel.value = roleId;
+      document.getElementById('ac-msg').textContent = '';
+      document.getElementById('ac-back').classList.remove('hidden');
+      setTimeout(() => document.getElementById('ac-name').focus(), 30);
+    }
+
+    function closeAddCandidate(event) {
+      if (event && event.target !== event.currentTarget && event.type === 'click') return;
+      document.getElementById('ac-back').classList.add('hidden');
+    }
+
+    async function submitAddCandidate(event) {
+      event.preventDefault();
+      const v = id => document.getElementById(id).value.trim();
+      const name = v('ac-name');
+      if (!name) return false;
+      const btn = document.getElementById('ac-go');
+      const msg = document.getElementById('ac-msg');
+      btn.disabled = true; msg.textContent = 'Adding…';
+      try {
+        const cand = await api.send('POST', '/api/casting/candidates', {
+          job: JOB, name, agency: v('ac-agency'), agent: v('ac-agent'),
+          email: v('ac-email'), phone: v('ac-phone'),
+          union: v('ac-union'), pronouns: v('ac-pronouns'), note: v('ac-note'),
+        });
+        const roleId = document.getElementById('ac-role').value;
+        if (roleId) {
+          await api.send('PUT', '/api/casting/assignments', { candidateId: cand.id, roleId });
+        }
+        await loadBoard();
+        closeAddCandidate();
+        toast(`${name} added.`);
+      } catch (e) {
+        if (e.message === 'auth') return false;
+        msg.textContent = 'Could not add them — ' + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+      return false;
+    }
+
     async function addRole() {
       const name = (prompt('Role name (e.g. LEAD, BARISTA):') || '').trim();
       if (!name) return;
