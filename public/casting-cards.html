@@ -737,6 +737,11 @@
     .rc.drop-before::before { left: -9px; } .rc.drop-after::after { right: -9px; }
     .rc__head { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
     .rc__titles { flex: 1; min-width: 0; }
+    .rc__key { font-family: var(--font-mono); font-size: 11px; color: #ddd; border: 1px solid var(--card-line-hover); border-radius: 5px; min-width: 20px; text-align: center; padding: 2px 5px; margin-top: 3px; }
+    .rc-details { margin-top: 1.4rem; } .rc-details > summary { cursor: pointer; font-family: var(--font-mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--subtle); padding: 8px 0; } .rc-details > summary span { color: var(--muted); margin-left: 6px; }
+    .tray-chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; } .tray-chip { background: var(--card); color: #ddd; border: 1px solid var(--card-line-hover); border-radius: 999px; font-family: var(--font-mono); font-size: 10px; padding: 4px 10px; cursor: pointer; } .tray-chip:hover { background: #eee; color: #000; } .tray-chip b { color: var(--subtle); margin-right: 4px; font-weight: 500; } .tray-chip:hover b { color: #444; }
+    .lb-roles { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 10px 0 2px; } .lb-role { font-family: var(--font-mono); font-size: 11px; color: #aaa; border: 1px solid #333; border-radius: 6px; padding: 4px 10px; background: transparent; cursor: pointer; } .lb-role b { color: #fff; margin-right: 6px; } .lb-role.on { background: #eee; color: #000; border-color: #eee; } .lb-role.on b { color: #000; } .lb-role.lock { border-color: #888; color: #fff; }
+    .lb-flash { text-align: center; font-family: var(--font-mono); font-size: 11px; color: #ddd; min-height: 16px; margin-top: 6px; }
     .rc__title { font-family: var(--font-display); font-size: 32px; line-height: 1; letter-spacing: .06em; color: #ececec; overflow-wrap: anywhere; }
     .rc__char { margin-top: 4px; font-size: 12px; font-style: italic; color: var(--subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .rc__grip { color: #555; font-size: 14px; letter-spacing: -2px; padding-top: 4px; }
@@ -973,19 +978,21 @@
       }
     }
 
-    let activeTab = ['general', 'selects', 'booking'].includes(params.get('tab')) ? params.get('tab') : 'general';
+    let activeTab = ['general', 'roles', 'selects', 'booking'].includes(params.get('tab')) ? params.get('tab') : 'general';
     function setTab(t) { activeTab = t; render(); }
 
     function render() {
       const el = document.getElementById('cast-body');
       const assignedCount = cands.reduce((n, c) => n + (Object.values(c.assignments || {}).some(onSelects) ? 1 : 0), 0);
       const bookingCount = cands.reduce((n, c) => n + Object.values(c.assignments || {}).filter(onSelects).length, 0);
-      const body = activeTab === 'general' ? generalView() : activeTab === 'booking' ? bookingView() : selectsView();
+      const body = activeTab === 'general' ? generalView() : activeTab === 'booking' ? bookingView() : activeTab === 'roles' ? rolesView() : selectsView();
+      const reccoCount = cands.reduce((n, c) => n + (Object.values(c.assignments || {}).some(st => onSelects(st) && STATUS[st] && STATUS[st].order <= 4) ? 1 : 0), 0);
       el.innerHTML = `
         ${sessionBar()}
         <div class="tabs">
           <button class="tab ${activeTab==='general'?'on':''}" onclick="setTab('general')">General Call<span class="tab__n">${cands.length}</span></button>
-          <button class="tab ${activeTab==='selects'?'on':''}" onclick="setTab('selects')">Selects<span class="tab__n">${assignedCount}</span></button>
+          <button class="tab ${activeTab==='roles'?'on':''}" onclick="setTab('roles')">Roles<span class="tab__n">${assignedCount}</span></button>
+          <button class="tab ${activeTab==='selects'?'on':''}" onclick="setTab('selects')">Selects<span class="tab__n">${reccoCount}</span></button>
           <button class="tab ${activeTab==='booking'?'on':''}" onclick="setTab('booking')">Booking<span class="tab__n">${bookingCount}</span></button>
         </div>
         <div id="tab-body">${body}</div>`;
@@ -1118,24 +1125,35 @@
 
     // ── SELECTS (role-based) ──
     const collapsedRoles = new Set();
-    function selectsView() {
-      const pills = roles.map(r => {
-        const n = roleContenders(r).all.length;
-        return `<button class="role-pill" onclick="openRoleBench('${r.id}')" title="See everyone shortlisted for ${esc(r.name)}"><b>${esc(r.name)}</b> · ${esc(r.character || '')}<span class="rp-n">${n}</span></button>`;
-      }).join('');
+    function rolesView() {
       let html = `<div class="roles-bar">
         <span class="roles-bar__label">Roles</span>
-        ${pills}
         <button class="add-role-btn" onclick="addRole()">+ Add role</button>
         <button class="add-role-btn" onclick="openAddCandidate()">+ Add candidate</button>
         <button class="add-role-btn danger" onclick="deleteBoard()">Delete board</button>
       </div>`;
-      if (!roles.length) return html + `<div class="cast-empty"><p>Add a role to start building selects.</p></div>`;
+      if (!roles.length) return html + `<div class="cast-empty"><p>Add a role to start building the shortlist.</p></div>`;
       html += generalCallSection();
-      html += `<div class="rc-hint">Drag a role card to reorder the roles. Click a card to open it.</div><div class="rc-grid" id="rc-grid">${roles.map(roleCard).join('')}</div>`;
-      html += combosSection();
-      html += pagesSection();
+      html += `<div class="rc-hint">Drag a role card to reorder. The number in the corner is its hotkey in review mode. Click a card to open it.</div><div class="rc-grid" id="rc-grid">${roles.map(roleCard).join('')}</div>`;
       return html;
+    }
+    // SELECTS = the internal debate: who is still in the running per role (Recco and beyond),
+    // plus the combination sketchpad. Client pages are a side feature, collapsed at the bottom.
+    function selectsView() {
+      if (!roles.length) return `<div class="cast-empty"><p>Add a role on the Roles tab first.</p></div>`;
+      const keep = (c, r) => { const st = c.assignments[r.id]; return STATUS[st] && STATUS[st].order <= 4; };
+      const secs = roles.map(r => {
+        const { primaries, backups } = roleContenders(r);
+        const pri = primaries.filter(c => keep(c, r)), bak = backups.filter(c => keep(c, r));
+        const rows = (pri.length || bak.length)
+          ? pri.map(c => selRow(c, r.id)).join('') + (bak.length ? `<div class="role-subhead">Backups <span class="role-subhead__n">${bak.length}</span></div>` + bak.map(c => selRow(c, r.id)).join('') : '')
+          : `<div class="role-empty">Nobody at Recco yet. Tick Recco on someone from the Roles tab.</div>`;
+        const collapsed = collapsedRoles.has('s:' + r.id);
+        return `<div class="role-sec ${collapsed ? 'collapsed' : ''}">
+          <div class="role-head" onclick="toggleRole('s:${r.id}')"><span class="role-head__chev">▾</span><span class="role-head__name">${esc(r.name)}</span><span class="role-head__char">${esc(r.character || '')}</span><span class="role-head__count">${pri.length + bak.length} in the running</span></div>
+          <div class="role-body">${rows}</div></div>`;
+      }).join('');
+      return `<div class="rc-hint">Internal. Who is still in the running for each role.</div>${secs}${combosSection()}<details class="rc-details"><summary>Client pages <span>${pages.length}</span></summary>${pagesSection()}</details>`;
     }
 
     // ── CLIENT PAGES: curated, named lookbooks — a passive tokenized link the
@@ -1427,7 +1445,7 @@
     // roleContenders is the ONE source of that grouping/order — roleSection renders
     // it and the review lightbox scans it, so arrows always match the visible order.
     function roleContenders(r) {
-      const byStatus = (a, b) => (STATUS[a.assignments[r.id]].order - STATUS[b.assignments[r.id]].order) || a.name.localeCompare(b.name);
+      const byStatus = (a, b) => (STATUS[a.assignments[r.id]].order - STATUS[b.assignments[r.id]].order) || shortlistedAt(a, r.id).localeCompare(shortlistedAt(b, r.id)) || a.name.localeCompare(b.name);
       const all = cands.filter(c => c.assignments && r.id in c.assignments && onSelects(c.assignments[r.id]));
       const isBackup = c => pipeFor(c, r.id).rank === 'backup';
       return { all, primaries: all.filter(c => !isBackup(c)).sort(byStatus), backups: all.filter(isBackup).sort(byStatus) };
@@ -1435,6 +1453,14 @@
     // ── ROLE CARDS (Selects): small card per role — 4 faces, big title, 4 names. Click opens it
     // (full list below, same rows as before); drag a card to reorder the roles (saved as role.ord).
     let openRoleId = null;
+    // Role hotkeys in review mode: 1-9, 0 = roles 1-10; shift+1-9, shift+0 = roles 11-20.
+    function keyLabel(i) { return i < 0 || i > 19 ? '' : i < 9 ? String(i + 1) : i === 9 ? '0' : '⇧' + (i === 19 ? '0' : String(i - 9)); }
+    function keyToRoleIndex(e) {
+      const m = /^(Digit|Numpad)(\d)$/.exec(e.code || ''); if (!m) return -1;
+      if (m[1] === 'Numpad' && e.shiftKey) return -1;
+      const d = Number(m[2]); return (d === 0 ? 9 : d - 1) + (e.shiftKey ? 10 : 0);
+    }
+    const shortlistedAt = (c, rid) => ((c.pipeline && c.pipeline[rid] && c.pipeline[rid].ms && c.pipeline[rid].ms.shortlist) || c.generalShortlistAt || '');
     function shortName(n) { return String(n || '').trim(); }
     function roleCard(r) {
       const { all, primaries, backups } = roleContenders(r);
@@ -1442,7 +1468,7 @@
       const nSel = all.filter(c => ['select','booked'].includes(c.assignments[r.id])).length;
       const shown = primaries.concat(backups).slice(0, 4), extra = Math.max(0, all.length - 4);
       const head = `<div class="rc__head" onclick="toggleRoleCard('${r.id}')">
-          <span class="rc__grip" title="Drag to reorder">⋮⋮</span>
+          <span class="rc__grip" title="Drag to reorder">⋮⋮</span><span class="rc__key" title="Hotkey in review mode">${keyLabel(roles.indexOf(r))}</span>
           <div class="rc__titles"><div class="rc__title">${esc(r.name)}</div>${r.character ? `<div class="rc__char">${esc(r.character)}</div>` : ''}</div>
         </div>`;
       if (!open) {
@@ -1558,7 +1584,8 @@
     function generalCallSection() {
       const waiting = cands.filter(c =>
         c.generalShortlist && !c.passed &&
-        !Object.values(c.assignments || {}).some(onSelects));
+        !Object.values(c.assignments || {}).some(onSelects))
+        .sort((a, b) => (a.generalShortlistAt || '').localeCompare(b.generalShortlistAt || '') || a.name.localeCompare(b.name));
       if (!waiting.length) return '';
       const rows = waiting.map(c => `<div class="sel-row" onclick="openDrawer('${c.id}')">
         <img class="sel-thumb" src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy"
@@ -1571,18 +1598,14 @@
             : '<span class="vchip vchip--none">No tape</span>'}</div>
         </div>
         <div class="sel-status">
-          <select class="gc-role" onclick="event.stopPropagation()"
-                  onchange="assignFromGeneral('${c.id}', this.value)">
-            <option value="">Pick a role…</option>
-            ${roles.map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('')}
-          </select>
+          <div class="tray-chips">${roles.map((r, i) => `<button class="tray-chip" onclick="event.stopPropagation();assignFromGeneral('${c.id}','${r.id}')"><b>${keyLabel(i)}</b>${esc(r.name)}</button>`).join('')}</div>
         </div>
       </div>`).join('');
       return `<div class="role-sec">
         <div class="role-head" onclick="toggleRole('__general__')">
           <span class="role-head__chev">▾</span>
-          <span class="role-head__name">General Call</span>
-          <span class="role-head__char">shortlisted, role not picked yet</span>
+          <span class="role-head__name">Needs a role</span>
+          <span class="role-head__char">shortlisted, in the order you picked them</span>
           <span class="role-head__count">${waiting.length} waiting</span>
         </div>
         <div class="role-body">${rows}</div>
@@ -2675,14 +2698,33 @@
       const sl = lbShortlistable(c)
         ? `<button class="lb-sl${lbShortlisted(c) ? ' on' : ''}" onclick="lbShortlist()">${lbShortlisted(c) ? '✓ Shortlisted' : 'Shortlist'}</button>`
         : statusBadge(pr.status);
-      return `<div class="lb-cap">${esc(c.name)}${c.number ? ` · #${esc(c.number)}` : ''}${c.agency ? ` · ${esc(c.agency)}` : ''}${role}${extra || ''}${flags}${sl}</div>`;
+      const chips = roles.map((r, i) => {
+        const st = (c.assignments || {})[r.id], on = !!st && onSelects(st), lock = on && st !== 'shortlist';
+        return `<button class="lb-role${on ? ' on' : ''}${lock ? ' lock' : ''}" onclick="lbRoleToggle('${r.id}')" title="${lock ? STATUS[st].label + ' (change in the drawer)' : ''}"><b>${keyLabel(i)}</b>${esc(r.name)}${lock ? ' · ' + STATUS[st].label : ''}</button>`;
+      }).join('');
+      return `<div class="lb-cap">${esc(c.name)}${c.number ? ` · #${esc(c.number)}` : ''}${c.agency ? ` · ${esc(c.agency)}` : ''}${role}${extra || ''}${flags}${sl}</div>${roles.length ? `<div class="lb-roles">${chips}</div><div class="lb-flash">${esc(lbFlash)}</div>` : ''}`;
+    }
+    let lbFlash = '', lbFlashT = null;
+    async function lbRoleToggle(roleId) {
+      const c = lbCand, r = roleById(roleId); if (!c || !r) return;
+      const st = (c.assignments || {})[roleId];
+      const say = m => { lbFlash = m; clearTimeout(lbFlashT); lbFlashT = setTimeout(() => { lbFlash = ''; if (lbCand) renderLightbox(); }, 1800); };
+      if (st && onSelects(st) && st !== 'shortlist') { say(`Already ${STATUS[st].label} in ${r.name}. Change it in the drawer.`); renderLightbox(); return; }
+      const next = st === 'shortlist' ? 'submitted' : 'shortlist';
+      try {
+        const res = await api.send('PUT', '/api/casting/assignments', { candidateId: c.id, roleId, status: next });
+        c.assignments = c.assignments || {}; c.assignments[roleId] = (res && res.status) || next;
+        say(next === 'shortlist' ? `${c.name} → ${r.name}` : `${c.name} out of ${r.name}`);
+        if (lbCand && lbCand.id === c.id) renderLightbox();
+        render();
+      } catch (e) { if (e.message !== 'auth') say('Could not save that.'); }
     }
     function lbHints(c) {
       const ids = lbIds();
       const pos = ids.indexOf(c.id);
       const tape = (c.tapes || []).length ? '<span><b>⏎</b> tape</span>' : '<span>no tape</span>';
       const back = lbMode === 'video' ? '<span><b>↑</b> photo</span>' : '';
-      return `<div class="lb-hints"><span><b>← →</b> scan</span>${lbMode === 'photo' ? tape : back}<span><b>S</b> shortlist</span><span><b>esc</b> close</span><span>${pos + 1} / ${ids.length}</span></div>`;
+      return `<div class="lb-hints"><span><b>← →</b> scan</span>${lbMode === 'photo' ? tape : back}<span><b>S</b> shortlist</span>${roles.length ? '<span><b>1-9</b> role</span>' : ''}<span><b>esc</b> close</span><span>${pos + 1} / ${ids.length}</span></div>`;
     }
     function renderLightbox() {
       const c = lbCand; if (!c) return;
@@ -2741,6 +2783,7 @@
       }
       else if (e.key === 'ArrowUp') { if (lbMode === 'video') { e.preventDefault(); lbToPhoto(); } }
       else if (e.key === 's' || e.key === 'S') { e.preventDefault(); lbShortlist(); }
+      else if (keyToRoleIndex(e) >= 0) { const r = roles[keyToRoleIndex(e)]; if (r) { e.preventDefault(); lbRoleToggle(r.id); } }
       else if (e.key === 'Escape') { closeVideo(); }
     });
 
