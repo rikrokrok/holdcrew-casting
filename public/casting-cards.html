@@ -776,7 +776,7 @@
     .rp-back { background: none; border: 1px solid var(--card-line); color: var(--subtle); border-radius: 6px; font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; padding: 7px 12px; cursor: pointer; }
     .rp-back:hover { color: #fff; border-color: #888; }
     .rp-job { font-family: var(--font-mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-    .rp-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(340px, 40%) 1fr; }
+    .rp-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(380px, 44%) 1fr; }
     .rp-left { border-right: 1px solid var(--border-inner); display: flex; flex-direction: column; min-height: 0; background: #0c0c0c; }
     .rp-right { overflow-y: auto; padding: 22px 28px 40px; min-height: 0; }
     .rp-lh { padding: 16px 18px 10px; }
@@ -812,6 +812,26 @@
     .rp-x:hover { color: #fff; border-color: #888; } .rp-x:disabled { opacity: .25; cursor: not-allowed; }
     .rp-hint { font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-top: 18px; letter-spacing: .04em; }
     @media (max-width: 900px) { .rp-cols { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .rp-right { order: -1; max-height: 55vh; padding: 16px; } .rp-left { border-right: 0; border-top: 1px solid var(--border-inner); } .rp-title { font-size: 44px; } }
+
+    /* pool = a wall of faces: photos ~4x the old thumbnails, names small underneath */
+    .rp-pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 12px; align-content: start; padding: 6px 16px 28px; }
+    .rp-p { display: block; padding: 0; background: var(--card); border-radius: 8px; overflow: hidden; position: relative; }
+    .rp-p__ph { position: relative; aspect-ratio: 3 / 4; background: #141414; }
+    .rp-p img { width: 100%; height: 100%; border-radius: 0; object-fit: cover; display: block; cursor: pointer; }
+    .rp-p__tape { position: absolute; left: 7px; bottom: 7px; font-family: var(--font-mono); font-size: 9px; color: #fff; background: rgba(0,0,0,.62); border: 1px solid rgba(255,255,255,.18); border-radius: 999px; padding: 2px 8px; pointer-events: none; }
+    .rp-add { position: absolute; right: 7px; bottom: 7px; background: rgba(0,0,0,.7); backdrop-filter: blur(2px); border-color: rgba(255,255,255,.3); }
+    .rp-p__m { padding: 8px 10px 10px; }
+    .rp-p__n { font-size: 13px; } .rp-p__s { font-size: 10.5px; }
+    @media (max-width: 900px) { .rp-pool { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); padding: 6px 12px 24px; } }
+
+    /* fixed: 4 columns, rows size to their content so no face is clipped */
+    .rp-pool { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 10px; padding: 6px 14px 28px; }
+    .rp-p { overflow: visible; height: auto; }
+    .rp-p__ph { aspect-ratio: auto; height: 0; padding-top: 133.33%; border-radius: 8px 8px 0 0; overflow: hidden; }
+    .rp-p img { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .rp-p__m { padding: 7px 8px 9px; } .rp-p__n { font-size: 12.5px; } .rp-p__s { font-size: 10px; }
+    .rp-cols { grid-template-columns: minmax(420px, 52%) 1fr; }
+    @media (max-width: 900px) { .rp-cols { grid-template-columns: 1fr; } .rp-pool { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 6px 10px 24px; } }
   </style>
 </head>
 <body>
@@ -1607,9 +1627,9 @@
       const tags = Object.keys(c.assignments || {}).filter(k => onSelects(c.assignments[k])).map(k => `<span class="rp-tag">${esc((roleById(k) || {}).name || '')}</span>`).join('');
       const nt = (c.tapes || []).length;
       return `<div class="rp-p" draggable="true" ondragstart="rpDragStart(event,'${c.id}')" ondragend="rpDragEnd()">
-        <img src="${esc(photoUrl(c))}" alt="" loading="lazy" style="${esc(framingPosStyle(c))}" onclick="rpReview('${c.id}')">
-        <div class="rp-p__m"><div class="rp-p__n">${esc(c.name)}</div><div class="rp-p__s">${esc(c.agency || '')}${nt ? ` · ${nt > 1 ? nt + ' tapes' : 'tape'}` : ''}</div>${tags ? `<div class="rp-p__tags">${tags}</div>` : ''}</div>
-        <button class="rp-add" onclick="rpAdd('${c.id}')">+ Add</button>
+        <div class="rp-p__ph"><img src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy" style="${esc(framingPosStyle(c))}" onclick="rpReview('${c.id}')">
+          ${nt ? `<span class="rp-p__tape">▶ ${nt > 1 ? nt + ' tapes' : 'tape'}</span>` : ''}<button class="rp-add" onclick="rpAdd('${c.id}')">+ Add</button></div>
+        <div class="rp-p__m"><div class="rp-p__n">${esc(c.name)}</div><div class="rp-p__s">${esc(c.agency || '')}</div>${tags ? `<div class="rp-p__tags">${tags}</div>` : ''}</div>
       </div>`;
     }
     function paintRolePane(full) {
