@@ -1,0 +1,2755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>PREVIEW · Casting — HoldCrew</title>
+  <link rel="stylesheet" href="/css/casting.css">
+  <style>
+    /* casting.css uses the literal #5bbfb5 (Booked/teal) but defines no token — add it. */
+    :root { --teal: #5bbfb5; }
+    .job-header__back { font-family: var(--font-mono); font-size: 12px; color: var(--subtle); text-decoration: none; flex-shrink: 0; }
+    .job-header__back:hover { color: var(--amber); }
+    .job-header__name { font-family: var(--font-display); font-size: 22px; letter-spacing: 0.04em; color: var(--text); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .job-header__tool { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; color: var(--amber); flex-shrink: 0; }
+
+    /* preview banner — remove once wired to a backend */
+    .preview-note { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.04em; color: var(--amber-dim); background: rgba(245,166,35,0.06); border: 1px solid rgba(245,166,35,0.18); border-radius: var(--radius); padding: 7px 12px; margin-bottom: 1rem; }
+
+    /* ── tab switcher ── */
+    .tabs { display: flex; gap: 2px; background: var(--border); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 2px; margin-bottom: 1.1rem; }
+    .tab { flex: 1; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--subtle); background: var(--bg); border: none; border-radius: 8px; padding: 10px 8px; cursor: pointer; transition: color 0.12s, background 0.12s; }
+    .tab:hover { color: var(--text); }
+    .tab.on { color: #000; background: var(--amber); font-weight: 600; }
+    .tab__n { opacity: 0.6; margin-left: 5px; font-size: 10px; }
+    .tab.on .tab__n { opacity: 0.75; }
+
+    /* ── shared: photo + video + status ── */
+    .badge { display: inline-block; font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 8px; border-radius: 3px; border: 1px solid transparent; white-space: nowrap; }
+    .badge--booked    { color: #000; background: var(--green); border-color: var(--green); font-weight: 600; }
+    .badge--hold      { color: #000; background: #5bbfb5; border-color: #5bbfb5; font-weight: 600; }
+    .badge--select    { color: #000; background: var(--amber); border-color: var(--amber); font-weight: 600; }
+    .badge--recommend { color: var(--amber); background: rgba(245,166,35,0.12); border-color: rgba(245,166,35,0.4); }
+    .badge--backup    { color: var(--amber-dim); background: rgba(196,127,0,0.08); border-color: rgba(196,127,0,0.3); }
+    .badge--callback  { color: #6fa8dc; background: rgba(111,168,220,0.1); border-color: rgba(111,168,220,0.32); }
+    .badge--shortlist { color: var(--subtle); background: none; border-color: var(--border); }
+    .badge--submitted { color: var(--muted); background: none; border-color: var(--dim); }
+    .badge--pass      { color: var(--red); background: rgba(224,92,92,0.06); border-color: rgba(224,92,92,0.22); }
+    .badge--unassigned{ color: var(--muted); background: none; border-color: var(--dim); }
+
+    /* video chip / play affordance — tier-1, always at hand */
+    .vchip { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text); background: rgba(0,0,0,0.55); border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px 4px 8px; cursor: pointer; }
+    .vchip:hover { border-color: var(--amber); color: var(--amber); }
+    .vchip__play { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; background: var(--amber); color: #000; font-size: 8px; }
+    .vchip--none { color: var(--muted); border-style: dashed; cursor: default; }
+    .vchip--none:hover { border-color: var(--border); color: var(--muted); }
+
+    /* ── GENERAL CALL grid ── */
+    .cc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+    .cc-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; cursor: pointer; transition: border-color 0.12s, transform 0.08s; }
+    .cc-card:hover { border-color: var(--subtle); }
+    .cc-card:active { transform: scale(0.995); }
+    .cc-photo { position: relative; width: 100%; aspect-ratio: 3 / 4; background: var(--surface-raised); display: block; overflow: hidden; }
+    .cc-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .cc-photo__video { position: absolute; left: 8px; bottom: 8px; }
+    .cc-cam { position: absolute; top: 6px; right: 6px; border: none; background: rgba(0,0,0,0.55); color: #fff; font-size: 12px; line-height: 1; padding: 4px 6px; border-radius: 6px; cursor: pointer; opacity: 0; transition: opacity 0.12s; }
+    .cc-card:hover .cc-cam { opacity: 1; }
+    .cc-photo.is-empty .cc-cam { opacity: 0.9; }
+    .cc-photo.dz-over { outline: 2px dashed var(--amber); outline-offset: -2px; }
+    .cc-photo.dz-over::after { content: 'Drop photo'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #000; background: rgba(245,166,35,0.82); }
+    .cc-num { position: absolute; top: 8px; left: 8px; font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: #000; background: var(--amber); border-radius: 5px; padding: 2px 7px; letter-spacing: 0.03em; }
+    .cc-body { padding: 8px 10px 10px; }
+    .cc-name { font-size: 13.5px; color: var(--text); font-weight: 500; line-height: 1.2; }
+    .cc-pronouns { font-family: var(--font-mono); font-size: 9.5px; color: var(--muted); margin-top: 1px; min-height: 11px; }
+    /* role picker + one-tap shortlist, straight on the card (no drawer) */
+    .cc-roles { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; align-items: center; }
+    .cc-rolesel { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.02em; color: var(--text); background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 6px; cursor: pointer; max-width: 58%; }
+    .cc-rolesel:hover { border-color: var(--subtle); }
+    .cc-rolesel:focus { outline: none; border-color: var(--amber); }
+    /* Amber = shortlisted. The invitation to act is the quiet one; the state
+       you've chosen is the loud one, not the other way round. */
+    .cc-sl { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--subtle); background: none; border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; cursor: pointer; font-weight: 400; }
+    .cc-sl:hover { color: var(--amber); border-color: var(--amber); }
+    .cc-sl--on { color: #000; background: var(--amber); border-color: var(--amber); font-weight: 600; }
+    .cc-sl--on:hover { background: #e09520; color: #000; }
+    .cc-rolename { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--amber); }
+    .cc-norole { font-family: var(--font-mono); font-size: 9.5px; color: var(--muted); font-style: italic; }
+    .cc-noroles { font-family: var(--font-mono); font-size: 9px; color: var(--muted); font-style: italic; }
+
+    /* ── SELECTS (role-based) ── */
+    .roles-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.1rem; }
+    .roles-bar__label { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+    .role-pill { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.04em; color: var(--text); background: var(--surface-raised); border: 1px solid var(--border); border-radius: 999px; padding: 5px 11px; cursor: pointer; }
+    .role-pill:hover { border-color: var(--amber); }
+    .role-pill b { color: var(--amber); font-weight: 600; }
+    .role-pill .rp-n { color: var(--muted); margin-left: 4px; }
+    /* role bench — the shortlisted for one role, as a face wall */
+    .rb-modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); width: min(880px, 94vw); max-height: 90vh; overflow-y: auto; }
+    .rb-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; padding: 18px; }
+    .rb-tile { background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 10px 12px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 9px; }
+    .rb-tile:hover { border-color: var(--amber); }
+    .rb-photo { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 8px; background: var(--surface-raised); }
+    .rb-name { font-family: var(--font-mono); font-size: 12px; color: var(--text); text-align: center; line-height: 1.3; word-break: break-word; }
+    .rb-sub { grid-column: 1 / -1; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--subtle); padding-top: 4px; border-top: 1px solid var(--border-inner); }
+    .add-role-btn { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.06em; color: var(--subtle); background: none; border: 1px dashed var(--border); border-radius: 999px; padding: 5px 11px; cursor: pointer; }
+    .add-role-btn:hover { color: var(--amber); border-color: var(--amber); }
+
+    .role-sec { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); margin-bottom: 14px; overflow: hidden; }
+    .role-head { display: flex; align-items: baseline; gap: 0.7rem; padding: 12px 16px; background: var(--surface-raised); border-bottom: 1px solid var(--border); cursor: pointer; }
+    .role-head__name { font-family: var(--font-display); font-size: 19px; letter-spacing: 0.05em; color: var(--amber); line-height: 1; }
+    .role-head__char { font-family: var(--font-body); font-size: 12px; font-style: italic; color: var(--subtle); }
+    .role-head__count { margin-left: auto; font-family: var(--font-mono); font-size: 10px; color: var(--muted); letter-spacing: 0.06em; }
+    .role-head__chev { color: var(--dim); font-size: 12px; transition: transform 0.15s; }
+    .role-sec.collapsed .role-head__chev { transform: rotate(-90deg); }
+    .role-sec.collapsed .role-body { display: none; }
+    .role-present { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.06em; color: var(--amber); text-decoration: none; padding: 4px 6px; }
+    .role-present:hover { text-decoration: underline; }
+
+    .sel-row { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border-inner); cursor: pointer; }
+    .sel-row:last-child { border-bottom: none; }
+    .sel-row:hover { background: var(--surface-mid); }
+    .sel-thumb { width: 84px; height: 105px; border-radius: 8px; object-fit: cover; background: var(--surface-raised); flex-shrink: 0; cursor: pointer; }
+    .sel-main { flex: 1; min-width: 0; }
+    .sel-name { font-size: 14px; color: var(--text); font-weight: 500; }
+    .sel-sub { font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .sel-status { flex-shrink: 0; }
+    .role-empty { padding: 14px 16px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+    /* backups sub-bench within a role (Selects tab) */
+    .role-subhead { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: var(--surface-mid); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border-inner); font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--amber-dim); }
+    .role-subhead__n { color: var(--muted); }
+
+    /* ── detail drawer (shared by both tabs) ── */
+    .modal-back { position: fixed; inset: 0; background: rgba(0,0,0,0.82); z-index: 200; display: flex; align-items: flex-start; justify-content: center; padding: 1.5rem 1rem; overflow-y: auto; }
+    .modal-back.hidden { display: none; }
+    /* A passed person stays visible — the record of who we saw is worth keeping —
+       but reads as out of the running. */
+    .cc-card.is-passed .cc-photo img { opacity: 0.25; filter: grayscale(0.6); }
+    .cc-card.is-passed .cc-body { opacity: 0.55; }
+    .cc-card.is-passed:hover .cc-photo img { opacity: 0.6; }
+    .cc-pass { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%;
+               border: 1px solid var(--border); background: rgba(0,0,0,0.62); color: var(--subtle);
+               cursor: pointer; font-size: 12px; line-height: 1; }
+    .cc-pass:hover { color: var(--amber); border-color: var(--amber); }
+    .cc-passed { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%);
+                 text-align: center; font-family: var(--font-mono); font-size: 11px;
+                 letter-spacing: 0.18em; text-transform: uppercase; color: var(--text);
+                 background: rgba(0,0,0,0.55); padding: 5px 0; }
+    .dr-standing { display: flex; gap: 8px; }
+    .dr-pass, .dr-del { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em;
+      padding: 8px 14px; border-radius: 4px; cursor: pointer; background: var(--surface-raised);
+      border: 1px solid var(--border); color: var(--subtle); }
+    .dr-pass:hover, .dr-pass.on { color: var(--amber); border-color: var(--amber); }
+    .dr-del:hover { color: #e06666; border-color: #e06666; }
+    .dr-hint { margin-top: 8px; font-size: 0.78rem; color: var(--subtle); }
+    .role-del { margin-left: 10px; background: none; border: 1px solid var(--border); color: var(--subtle);
+                border-radius: 999px; width: 22px; height: 22px; font-size: 11px; cursor: pointer; }
+    .role-del:hover { color: #e06666; border-color: #e06666; }
+    .add-role-btn.danger:hover { color: #e06666; border-color: #e06666; }
+    .gc-role { font: inherit; font-size: 11px; padding: 5px 8px; color: var(--text);
+               background: var(--surface-raised); border: 1px solid var(--border); border-radius: 4px; }
+    .ac-drawer { max-width: 440px; padding: 22px 24px 24px; }
+    .ac-title { margin: 0 0 16px; font-size: 1.05rem; letter-spacing: -0.01em; }
+    .ac-l { display: block; margin-bottom: 12px; font-family: var(--font-mono); font-size: 10px;
+            letter-spacing: 0.08em; text-transform: uppercase; color: var(--subtle); }
+    .ac-i { display: block; width: 100%; margin-top: 5px; padding: 8px 10px; font: inherit;
+            font-size: 0.9rem; text-transform: none; letter-spacing: 0; color: var(--text);
+            background: var(--surface-raised); border: 1px solid var(--border); border-radius: 4px; }
+    .ac-i:focus { outline: none; border-color: var(--amber); }
+    .ac-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+    .ac-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }
+    .ac-btn { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; cursor: pointer;
+              padding: 8px 16px; border-radius: 4px; color: var(--subtle);
+              background: var(--surface-raised); border: 1px solid var(--border); }
+    .ac-btn--go { background: var(--amber); border-color: var(--amber); color: #17130a; font-weight: 600; }
+    .ac-btn:hover { color: var(--text); }
+    .ac-btn--go:hover { filter: brightness(1.08); color: #17130a; }
+    .ac-msg { margin-top: 10px; font-size: 0.8rem; color: var(--subtle); }
+    .hidden { display: none; }
+    .drawer { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); width: 100%; max-width: 560px; overflow: hidden; }
+    .dr-top { display: flex; gap: 16px; padding: 18px; border-bottom: 1px solid var(--border); }
+    .dr-photo { width: 132px; aspect-ratio: 3/4; border-radius: 8px; object-fit: cover; background: var(--surface-raised); flex-shrink: 0; display: block; }
+    .dr-photo-wrap { position: relative; width: 132px; flex-shrink: 0; cursor: pointer; border-radius: 8px; overflow: hidden; }
+    .dr-photo-wrap .dr-photo { width: 100%; }
+    .dr-photo__edit { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; background: rgba(0,0,0,0.6); padding: 5px; border-radius: 0 0 8px 8px; opacity: 0; transition: opacity 0.12s; }
+    .dr-photo-wrap:hover .dr-photo__edit, .dr-photo-wrap.is-empty .dr-photo__edit { opacity: 1; }
+    .dr-photo-wrap.is-empty { outline: 1px dashed var(--dim); }
+    .dr-photo-wrap.dz-over { outline: 2px dashed var(--amber); }
+    .dr-photo-wrap.dz-over .dr-photo__edit { opacity: 1; background: rgba(245,166,35,0.85); color: #000; }
+    .dr-reposition-btn { position: absolute; top: 6px; right: 6px; border: none; background: rgba(0,0,0,0.55); color: #fff; font-size: 12px; line-height: 1; padding: 4px 6px; border-radius: 6px; cursor: pointer; opacity: 0; transition: opacity 0.12s; }
+    .dr-photo-wrap:hover .dr-reposition-btn { opacity: 1; }
+    .dr-photo-wrap.is-repositioning { cursor: grab; touch-action: none; }
+    .dr-photo-wrap.is-repositioning:active { cursor: grabbing; }
+    .dr-photo-wrap.is-repositioning .dr-photo { user-select: none; -webkit-user-drag: none; }
+    .dr-reposition-done { position: absolute; top: 6px; right: 6px; background: var(--amber); color: #000; border: none; border-radius: 6px; font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.05em; padding: 4px 10px; cursor: pointer; }
+    .dr-zoom-wrap { position: absolute; left: 6px; right: 6px; bottom: 6px; display: flex; align-items: center; gap: 5px; background: rgba(0,0,0,0.6); border-radius: 6px; padding: 4px 7px; cursor: default; }
+    .dr-zoom-wrap span { font-size: 10px; line-height: 1; }
+    .dr-zoom { flex: 1; height: 14px; accent-color: var(--amber); cursor: pointer; }
+    .dr-head { flex: 1; min-width: 0; }
+    .dr-name { font-family: var(--font-display); font-size: 30px; letter-spacing: 0.03em; color: var(--text); line-height: 0.95; }
+    .dr-pronouns { font-family: var(--font-mono); font-size: 11px; color: var(--muted); margin: 3px 0 12px; }
+    .dr-close { background: none; border: none; color: var(--subtle); font-size: 22px; line-height: 1; cursor: pointer; padding: 0 2px; }
+    .dr-close:hover { color: var(--amber); }
+    .dr-numrow { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .dr-numlabel { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+    .dr-num { width: 84px; font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--amber); background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 9px; letter-spacing: 0.04em; }
+    .dr-num:focus { outline: none; border-color: var(--amber); }
+
+    .dr-sec { padding: 16px 18px; border-bottom: 1px solid var(--border-inner); }
+    .dr-sec:last-child { border-bottom: none; }
+    .dr-sec__label { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+    .dr-sec__count { color: var(--amber); margin-left: 4px; }
+    .dr-sec__note { color: var(--dim); letter-spacing: 0.06em; margin-left: 4px; text-transform: none; }
+    /* tapes */
+    .tp-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; }
+    .tp-row { display: flex; align-items: center; gap: 9px; padding: 6px 8px; background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); }
+    .tp-play { background: none; border: none; color: var(--amber); cursor: pointer; font-size: 11px; flex-shrink: 0; }
+    .tp-label { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 11.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tp-del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 12px; flex-shrink: 0; }
+    .tp-del:hover { color: var(--red); }
+    .tp-empty { font-family: var(--font-mono); font-size: 11px; color: var(--muted); padding: 4px 2px 9px; }
+    .tp-upload { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--amber); background: none; border: 1px dashed var(--amber-dim); border-radius: var(--radius); padding: 7px 13px; cursor: pointer; }
+    .tp-upload:hover { background: rgba(245,166,35,0.08); }
+    /* tape: read-for role + co-subjects (paired/chemistry reads) */
+    .tp-item { display: flex; flex-direction: column; gap: 4px; }
+    .tp-role { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.03em; color: var(--subtle); background: var(--surface-hi, var(--surface-mid)); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 6px; max-width: 130px; cursor: pointer; flex-shrink: 0; }
+    .tp-role:focus { outline: none; border-color: var(--amber); }
+    .tp-also { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 2px 2px 26px; }
+    .tp-subj { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono); font-size: 10.5px; color: var(--text); background: rgba(91,191,181,0.12); border: 1px solid rgba(91,191,181,0.4); border-radius: 5px; padding: 2px 5px 2px 8px; }
+    .tp-subj__n { color: #5bbfb5; }
+    .tp-subj__x { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 10px; padding: 0; }
+    .tp-subj__x:hover { color: var(--red); }
+    .tp-addsubj { font-family: var(--font-mono); font-size: 10px; color: var(--muted); background: none; border: 1px dashed var(--border); border-radius: 5px; padding: 2px 6px; cursor: pointer; }
+    .tp-addsubj:focus { outline: none; border-color: var(--amber); }
+    /* drawer flags (requested / minor) */
+    .dr-flags { display: flex; gap: 7px; margin: 8px 0 4px; }
+    .dr-flag { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 10px; cursor: pointer; }
+    .dr-flag:hover { border-color: var(--subtle); color: var(--subtle); }
+    .dr-flag.on { color: #000; background: var(--amber); border-color: var(--amber); }
+    .dr-flag.on.dr-flag--minor { background: #5bbfb5; border-color: #5bbfb5; }
+    /* editable detail input (dob / guardian) */
+    .d-inp { width: 100%; font-family: var(--font-mono); font-size: 12px; color: var(--text); background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 7px; margin-top: 3px; }
+    .d-inp:focus { outline: none; border-color: var(--amber); }
+    /* card corner flags */
+    .cc-flags { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 3px; align-items: flex-end; }
+    .cc-flag { font-family: var(--font-mono); font-size: 9px; font-weight: 700; letter-spacing: 0.05em; border-radius: 4px; padding: 2px 5px; }
+    .cc-flag--req { color: var(--amber); background: rgba(0,0,0,0.55); border: 1px solid var(--amber-dim); }
+    .cc-flag--minor { color: #000; background: #5bbfb5; }
+    /* session metadata bar */
+    .sess { display: flex; align-items: center; gap: 12px; padding: 10px 2px 14px; flex-wrap: wrap; }
+    .sess__chips { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 0; }
+    .sess__chip { font-family: var(--font-mono); font-size: 11px; color: var(--subtle); background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 9px; }
+    .sess__k { font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-right: 6px; }
+    .sess__empty { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+    .sess__edit { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); background: none; border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 11px; cursor: pointer; flex-shrink: 0; }
+    .sess__edit:hover { color: var(--amber); border-color: var(--amber-dim); }
+    .sess--edit { flex-direction: column; align-items: stretch; gap: 12px; background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+    .sess__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+    .sess__grid label { display: flex; flex-direction: column; gap: 3px; }
+    .sess__grid label.sess__wide { grid-column: 1 / -1; }
+    .sess__grid label span { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    .sess__grid input { font-family: var(--font-mono); font-size: 12px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 8px; }
+    .sess__grid input:focus { outline: none; border-color: var(--amber); }
+    .sess__actions { display: flex; gap: 8px; justify-content: flex-end; }
+    .sess__save { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; color: #000; background: var(--amber); border: none; border-radius: var(--radius); padding: 7px 15px; cursor: pointer; }
+    .sess__cancel { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); background: none; border: 1px solid var(--border); border-radius: var(--radius); padding: 7px 13px; cursor: pointer; }
+    .lb-also { color: var(--muted); }
+    /* inline REQ / MINOR pills (selects + booking rows) */
+    .mini-flag { display: inline-block; font-family: var(--font-mono); font-size: 8.5px; font-weight: 700; letter-spacing: 0.05em; border-radius: 4px; padding: 1px 5px; vertical-align: middle; }
+    .mf-req { color: var(--amber); background: rgba(245,166,35,0.13); border: 1px solid var(--amber-dim); }
+    .mf-minor { color: #000; background: #5bbfb5; }
+    /* usage & fees placeholder */
+    .fee-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 12px; }
+    .fee-item { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .fee-item.fee-full { grid-column: 1 / -1; }
+    .fee-item span { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    .fee-item input { font-family: var(--font-mono); font-size: 12px; color: var(--text); background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 8px; }
+    .fee-item input:focus { outline: none; border-color: var(--amber); }
+
+    /* role assignment + per-role status inside drawer */
+    .rolerow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border-inner); }
+    .rolerow:first-of-type { padding-top: 0; }
+    .rolerow:last-child { border-bottom: none; padding-bottom: 0; }
+    .role-toggle { display: inline-flex; align-items: center; gap: 7px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.04em; color: var(--subtle); background: none; border: none; cursor: pointer; flex: 1; text-align: left; }
+    .role-toggle__box { width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--muted); flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: #000; }
+    .role-toggle.on .role-toggle__box { background: var(--amber); border-color: var(--amber); }
+    .role-toggle.on { color: var(--text); }
+    .role-toggle b { color: var(--amber); font-weight: 600; }
+    .st-select { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text); background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 8px; cursor: pointer; }
+    .st-select:focus { outline: none; border-color: var(--amber); }
+    .st-select:disabled { opacity: 0.3; }
+    /* Hold / Book + held/booked pills (drawer role rows) */
+    .rr-hold, .rr-book { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600; color: #000; border-radius: var(--radius); padding: 5px 11px; cursor: pointer; flex-shrink: 0; }
+    .rr-hold { background: #5bbfb5; border: 1px solid #5bbfb5; }
+    .rr-book { background: var(--green); border: 1px solid var(--green); }
+    .rr-hold:hover, .rr-book:hover { filter: brightness(1.1); }
+    .rr-held, .rr-booked { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.05em; text-transform: uppercase; background: none; border-radius: var(--radius); padding: 5px 9px; white-space: nowrap; }
+    .rr-held { color: #5bbfb5; border: 1px solid #5bbfb5; }
+    .rr-booked { color: var(--green); border: 1px solid var(--green); }
+    .rr-unbook { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 13px; line-height: 1; padding: 2px 3px; flex-shrink: 0; }
+    .rr-unbook:hover { color: var(--red); }
+    /* transient toast */
+    .cast-toast { position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 24px); background: var(--green); color: #000; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.02em; padding: 11px 18px; border-radius: 8px; box-shadow: 0 8px 30px rgba(0,0,0,0.55); opacity: 0; pointer-events: none; transition: opacity 0.18s ease, transform 0.18s ease; z-index: 4000; max-width: 90vw; text-align: center; }
+    .cast-toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .cast-toast.warn { background: var(--red); color: #fff; }
+
+    /* ── pipeline: progress strip + rank/disposition axes (drawer) ── */
+    .pblock { padding: 6px 0 14px; border-bottom: 1px solid var(--border-inner); }
+    .pblock:last-child { border-bottom: none; padding-bottom: 0; }
+    .pblock__head { margin-bottom: 14px; }
+    .pstrip { display: flex; align-items: flex-start; }
+    .pnode { flex: 1; display: flex; flex-direction: column; align-items: center; position: relative; background: none; border: none; cursor: pointer; padding: 0; color: inherit; font-family: inherit; }
+    .pnode .prail { position: absolute; top: 14px; left: -50%; width: 100%; height: 2px; background: var(--dim); z-index: 0; }
+    .pnode:first-child .prail { display: none; }
+    .pdot { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; position: relative; z-index: 1; border: 2px solid var(--dim); background: var(--surface); font-size: 14px; color: var(--muted); transition: all 0.14s ease; }
+    .pnode.on .prail { background: var(--amber-dim); }
+    .pnode.on .pdot { border-color: var(--amber); background: var(--amber); color: #000; }
+    .pnode.on.t-book .pdot { border-color: var(--teal); background: var(--teal); }
+    .pnode.on.t-book .prail { background: var(--teal); }
+    .pnode.on.t-confirm .pdot { border-color: var(--green); background: var(--green); }
+    .pnode.on.t-confirm .prail { background: var(--green); }
+    .pnode.gap .pdot { border-style: dashed; border-color: var(--amber); color: var(--amber); background: rgba(245,166,35,0.08); }
+    .pnode:hover .pdot { border-color: var(--subtle); }
+    .pnode.on:hover .pdot, .pnode.gap:hover .pdot { filter: brightness(1.1); }
+    .plabel { font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--subtle); margin-top: 8px; text-align: center; line-height: 1.25; }
+    .pnode.on .plabel { color: var(--text); }
+    .pnode.gap .plabel { color: var(--amber); }
+    .ptime { font-family: var(--font-mono); font-size: 8px; color: var(--muted); margin-top: 2px; height: 10px; }
+    .pnode.gap .ptime { color: var(--amber-dim); }
+    .paxes { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-end; margin-top: 18px; }
+    .pseg, .pchips { display: inline-flex; gap: 6px; }
+    .pseg { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; gap: 0; }
+    .pseg button { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; background: none; border: none; color: var(--subtle); padding: 6px 12px; cursor: pointer; }
+    .pseg button + button { border-left: 1px solid var(--border); }
+    .pseg button.on { background: var(--surface-raised); color: var(--text); }
+    .pchip { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; background: none; border: 1px solid var(--border); border-radius: 20px; color: var(--subtle); padding: 6px 12px; cursor: pointer; }
+    .pchip.on { border-color: var(--red); color: var(--red); background: rgba(224,92,92,0.08); }
+    .pflag { margin-top: 14px; font-family: var(--font-mono); font-size: 10.5px; color: var(--amber); line-height: 1.5; }
+    .pflag--red { color: var(--red); }
+    .add-roles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .add-role-chip { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--subtle); background: none; border: 1px dashed var(--border); border-radius: 999px; padding: 5px 11px; cursor: pointer; }
+    .add-role-chip:hover { color: var(--amber); border-color: var(--amber); }
+
+    /* ── booking / pipeline audit view ── */
+    .bk-banner { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.02em; border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px; }
+    .bk-banner.ok { color: var(--green); border: 1px solid rgba(62,207,112,0.3); background: rgba(62,207,112,0.05); }
+    .bk-banner.warn { color: var(--amber); border: 1px solid var(--amber-dim); background: rgba(245,166,35,0.06); }
+    .bk-sec { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); margin-bottom: 12px; overflow: hidden; }
+    .bk-sec__head { display: flex; align-items: baseline; gap: 8px; padding: 10px 16px; background: var(--surface-raised); border-bottom: 1px solid var(--border); }
+    .bk-sec__name { font-family: var(--font-display); font-size: 17px; letter-spacing: 0.05em; color: var(--amber); }
+    .bk-sec__char { font-family: var(--font-body); font-size: 11.5px; font-style: italic; color: var(--subtle); }
+    .bk-row { display: grid; grid-template-columns: 40px 1fr auto auto; align-items: center; gap: 12px; padding: 9px 16px; border-bottom: 1px solid var(--border-inner); cursor: pointer; }
+    .bk-row:last-child { border-bottom: none; }
+    .bk-row:hover { background: var(--surface-mid); }
+    .bk-row.passed { opacity: 0.45; }
+    .bk-thumb { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--surface-raised); cursor: pointer; }
+    .bk-who { min-width: 0; }
+    .bk-name { font-family: var(--font-mono); font-size: 12.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bk-role { font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--amber); margin-top: 2px; }
+    .bk-mini { display: flex; align-items: center; }
+    .bk-mini i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--dim); background: var(--surface); display: block; box-sizing: border-box; }
+    .bk-mini .mbar { width: 10px; height: 1.5px; background: var(--dim); }
+    .bk-mini i.on { border-color: var(--amber); background: var(--amber); }
+    .bk-mini i.on.b { border-color: var(--teal); background: var(--teal); }
+    .bk-mini i.on.c { border-color: var(--green); background: var(--green); }
+    .bk-mini .mbar.on { background: var(--amber-dim); }
+    .bk-mini i.gap { border-style: dashed; border-color: var(--amber); background: rgba(245,166,35,0.12); }
+    .bk-end { display: flex; align-items: center; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+    .bk-badge { font-family: var(--font-mono); font-size: 8px; letter-spacing: 0.05em; text-transform: uppercase; padding: 3px 7px; border-radius: 4px; white-space: nowrap; }
+    .b-gap { color: var(--amber); border: 1px solid var(--amber-dim); background: rgba(245,166,35,0.06); }
+    .b-backup { color: var(--teal); border: 1px solid var(--teal); }
+    .b-unavail { color: var(--red); border: 1px solid var(--red); }
+    .b-pass { color: var(--red); border: 1px solid rgba(224,92,92,0.3); }
+    @media (max-width: 600px) {
+      .bk-row { grid-template-columns: 34px 1fr; row-gap: 8px; }
+      .bk-mini, .bk-end { grid-column: 2; justify-content: flex-start; }
+    }
+
+    /* ── combinations (selects tab) ── */
+    .combos-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 1.7rem 0 0.9rem; padding-top: 1.2rem; border-top: 1px solid var(--border); }
+    .combos-bar__label { font-family: var(--font-display); font-size: 19px; letter-spacing: 0.05em; color: var(--text); }
+    .combos-bar__hint { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); flex: 1; min-width: 120px; }
+    .add-combo-btn { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--amber); background: none; border: 1px dashed var(--amber-dim); border-radius: var(--radius); padding: 6px 12px; cursor: pointer; }
+    .add-combo-btn:hover { background: rgba(245,166,35,0.08); }
+    .combos-empty { font-family: var(--font-mono); font-size: 11px; color: var(--muted); padding: 12px 4px; }
+    .combo-grp { margin-bottom: 1rem; }
+    .combo-grp__label { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--amber-dim); margin: 0 0 8px 2px; }
+    .combo-cards { display: flex; flex-wrap: wrap; gap: 12px; }
+    .combo-card { width: 232px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .combo-card__head { display: flex; align-items: center; gap: 4px; padding: 7px 8px 7px 12px; border-bottom: 1px solid var(--border-inner); background: var(--surface-raised); }
+    .combo-name { flex: 1; min-width: 0; font-family: var(--font-display); font-size: 16px; letter-spacing: 0.03em; color: var(--text); background: none; border: none; padding: 2px 0; }
+    .combo-name:focus { outline: none; color: var(--amber); }
+    .combo-card__actions { display: flex; gap: 1px; flex-shrink: 0; }
+    .combo-act { background: none; border: none; color: var(--subtle); cursor: pointer; font-size: 13px; line-height: 1; padding: 4px 5px; border-radius: 4px; }
+    .combo-act:hover { color: var(--text); background: var(--surface-mid); }
+    .combo-act--del:hover { color: var(--red); }
+    .combo-slots { padding: 5px 8px 9px; }
+    .combo-slot { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 4px; border: none; border-bottom: 1px solid var(--border-inner); background: none; cursor: pointer; text-align: left; border-radius: 5px; }
+    .combo-member { position: relative; }
+    .cm-x { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-raised); color: var(--subtle); font-size: 10px; line-height: 1; cursor: pointer; opacity: 0; transition: opacity 0.12s; z-index: 1; }
+    .combo-member:hover .cm-x, .cr-slot:hover .cm-x { opacity: 1; }
+    .cm-x:hover { color: var(--red, #e05252); border-color: var(--red, #e05252); }
+    .cr-x { position: static; align-self: center; flex-shrink: 0; margin-left: 8px; }
+    .cp-sec { grid-column: 1 / -1; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber); padding: 8px 2px 0; border-top: 1px solid var(--border-inner); }
+    .cp-sec:first-child { border-top: none; padding-top: 0; }
+    .combo-slot:last-child { border-bottom: none; }
+    .combo-slot:hover { background: var(--surface-mid); }
+    .combo-thumb { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: var(--surface-mid); flex-shrink: 0; }
+    .combo-thumb--empty { border: 1px dashed var(--dim); box-sizing: border-box; }
+    .combo-slot__role { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--amber); width: 50px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .combo-slot__name { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 11.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .combo-slot--empty .combo-slot__name { color: var(--muted); font-style: italic; }
+    .combo-slot__chev { font-size: 10px; color: var(--muted); flex-shrink: 0; }
+
+    /* combo slot photo picker */
+    .cp-modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); width: min(520px, 94vw); max-height: 84vh; overflow-y: auto; }
+    .cp-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--border-inner); position: sticky; top: 0; background: var(--surface-raised); z-index: 1; }
+    .cp-title { font-family: var(--font-display); font-size: 21px; letter-spacing: 0.05em; color: var(--text); flex: 1; }
+    .cp-char { font-family: var(--font-mono); font-size: 11px; color: var(--subtle); letter-spacing: 0.03em; }
+    .cp-close { background: none; border: none; color: var(--subtle); font-size: 24px; line-height: 1; cursor: pointer; }
+    .cp-close:hover { color: var(--text); }
+    .cp-done { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #000; background: var(--amber); border: none; border-radius: 999px; padding: 6px 16px; cursor: pointer; font-weight: 600; }
+    .cp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 10px; padding: 16px; }
+    .cp-tile { background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 6px 9px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+    .cp-tile:hover { border-color: var(--amber); }
+    .cp-tile.sel { border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); }
+    .cp-photo { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 6px; background: var(--surface-raised); }
+    .cp-name { font-family: var(--font-mono); font-size: 10.5px; color: var(--text); text-align: center; line-height: 1.25; word-break: break-word; }
+    .cp-tile--none { grid-column: 1 / -1; flex-direction: row; justify-content: center; color: var(--subtle); font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; padding: 9px; }
+    .cp-tile--none:hover { color: var(--red); border-color: var(--red); }
+    .cp-empty { grid-column: 1 / -1; font-family: var(--font-mono); font-size: 11px; color: var(--muted); padding: 12px; text-align: center; line-height: 1.5; }
+
+    /* combo review + commit window */
+    .combo-review-btn { width: calc(100% - 16px); margin: 2px 8px 9px; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--amber); background: rgba(245,166,35,0.08); border: 1px solid var(--amber-dim); border-radius: var(--radius); padding: 7px; cursor: pointer; }
+    .combo-review-btn:hover { background: rgba(245,166,35,0.16); }
+    .cr-modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); width: min(560px, 94vw); max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; }
+    .cr-head { display: flex; align-items: center; gap: 10px; padding: 16px 18px; border-bottom: 1px solid var(--border-inner); background: var(--surface-raised); }
+    .cr-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .cr-grp { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--amber-dim); }
+    .cr-name-big { font-family: var(--font-display); font-size: 24px; letter-spacing: 0.04em; color: var(--text); }
+    .cr-close { background: none; border: none; color: var(--subtle); font-size: 24px; line-height: 1; cursor: pointer; }
+    .cr-close:hover { color: var(--text); }
+    .cr-body { padding: 12px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .cr-slot { display: flex; gap: 12px; align-items: center; }
+    .cr-slot--pick { cursor: pointer; border: 1px solid transparent; border-radius: var(--radius); padding: 6px; }
+    .cr-slot--pick:hover { border-color: var(--border); background: var(--surface-mid); }
+    .cr-photo--empty { display: block; border: 1px dashed var(--dim); box-sizing: border-box; }
+    .cr-name--empty { color: var(--muted); font-style: italic; }
+    /* the slot picker opens OVER the review window, so lift it above (both are .modal-back z 200) */
+    #cp-back { z-index: 260; }
+    .cr-photo { width: 56px; height: 70px; object-fit: cover; border-radius: 6px; background: var(--surface-raised); flex-shrink: 0; }
+    .cr-info { min-width: 0; flex: 1; }
+    .cr-role { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber); }
+    .cr-roleselect { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--amber); background: var(--surface-raised); border: 1px solid var(--border); border-radius: 5px; padding: 2px 4px; cursor: pointer; max-width: 200px; }
+    .cr-roleselect:hover { border-color: var(--amber-dim); }
+    .cr-char { color: var(--subtle); }
+    .cr-name { font-family: var(--font-display); font-size: 19px; letter-spacing: 0.03em; color: var(--text); }
+    .cr-meta { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 10.5px; color: var(--subtle); margin-top: 2px; }
+    .cr-statustap { cursor: pointer; border-radius: 4px; }
+    .cr-statustap:hover { box-shadow: 0 0 0 2px var(--amber-dim); }
+    .cr-tape { background: none; border: 1px solid var(--border); border-radius: 999px; color: var(--amber); font-family: var(--font-mono); font-size: 10px; padding: 2px 9px; cursor: pointer; }
+    .cr-tape:hover { border-color: var(--amber); }
+    .cr-empty { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); padding: 20px 4px; text-align: center; }
+    .cr-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 18px; border-top: 1px solid var(--border-inner); background: var(--surface-raised); }
+    .cr-act { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; font-weight: 600; border-radius: var(--radius); padding: 9px 15px; cursor: pointer; border: 1px solid transparent; }
+    .cr-act--rec { color: var(--amber); background: rgba(245,166,35,0.12); border-color: rgba(245,166,35,0.4); }
+    .cr-act--hold { color: #000; background: #5bbfb5; border-color: #5bbfb5; }
+    .cr-act--book { color: #000; background: var(--green); border-color: var(--green); }
+    .cr-act--present { color: var(--subtle); background: none; border-color: var(--border); margin-left: auto; }
+    .cr-act:hover { filter: brightness(1.1); }
+    .cr-note { font-family: var(--font-mono); font-size: 9.5px; color: var(--muted); padding: 0 18px 14px; background: var(--surface-raised); line-height: 1.5; }
+
+    /* ── client pages: cards + editor ── */
+    .page-cards { display: flex; flex-direction: column; gap: 8px; }
+    .page-card { display: flex; align-items: stretch; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .page-card__main { flex: 1; min-width: 0; padding: 12px 16px; cursor: pointer; }
+    .page-card__main:hover { background: var(--surface-mid); }
+    .page-card__name { font-family: var(--font-display); font-size: 18px; letter-spacing: 0.03em; color: var(--text); }
+    .page-card__meta { font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-top: 3px; }
+    .page-card__acts { display: flex; align-items: center; gap: 2px; padding: 0 8px; border-left: 1px solid var(--border-inner); }
+    .pg-act { background: none; border: none; color: var(--subtle); cursor: pointer; font-size: 13px; padding: 6px 7px; border-radius: 5px; }
+    .pg-act:hover { color: var(--text); background: var(--surface-mid); }
+    .pg-act--del:hover { color: var(--red); }
+
+    .pe-modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); width: min(620px, 95vw); max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; }
+    .pe-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--border-inner); background: var(--surface-raised); }
+    .pe-name { flex: 1; min-width: 0; font-family: var(--font-display); font-size: 24px; letter-spacing: 0.03em; color: var(--text); background: none; border: none; padding: 2px 0; }
+    .pe-name:focus { outline: none; color: var(--amber); }
+    .pe-close { background: none; border: none; color: var(--subtle); font-size: 24px; line-height: 1; cursor: pointer; }
+    .pe-close:hover { color: var(--text); }
+    .pe-body { padding: 14px 18px; overflow-y: auto; }
+    .pe-link { display: flex; align-items: center; gap: 6px; background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 6px 6px 11px; margin-bottom: 14px; }
+    .pe-link input { flex: 1; min-width: 0; background: none; border: none; color: var(--subtle); font-family: var(--font-mono); font-size: 11px; }
+    .pe-link input:focus { outline: none; }
+    .pe-linkbtn { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--amber); background: none; border: 1px solid var(--amber-dim); border-radius: var(--radius); padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+    .pe-linkbtn:hover { background: rgba(245,166,35,0.08); }
+    .pe-linkbtn--ghost { color: var(--subtle); border-color: var(--border); }
+    .pe-intro { width: 100%; font-family: var(--font-body); font-size: 12.5px; color: var(--text); background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; margin-bottom: 18px; resize: vertical; min-height: 40px; }
+    .pe-intro:focus { outline: none; border-color: var(--amber); }
+    .pe-seclabel { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin: 4px 0 9px; }
+    .pe-items { display: flex; flex-direction: column; gap: 7px; margin-bottom: 20px; }
+    .pe-empty { font-family: var(--font-mono); font-size: 11px; color: var(--muted); padding: 8px 2px 14px; }
+    .pe-item { display: flex; align-items: center; gap: 11px; padding: 8px; background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); }
+    .pe-thumb { width: 38px; height: 46px; border-radius: 5px; object-fit: cover; background: var(--surface-raised); flex-shrink: 0; }
+    .pe-thumb--combo { display: flex; align-items: center; justify-content: center; font-size: 17px; color: var(--amber); border: 1px solid var(--border); }
+    .pe-item--combo { display: block; padding: 0; }
+    .pe-combo__head { display: flex; align-items: center; gap: 11px; padding: 8px; }
+    .pe-cmembers { border-top: 1px solid var(--border-inner); padding: 4px 8px 8px; display: flex; flex-direction: column; }
+    .pe-cmember { display: flex; flex-direction: column; gap: 7px; padding: 8px 2px; border-top: 1px solid var(--border-inner); }
+    .pe-cmember:first-child { border-top: none; }
+    .pe-cmember__top { display: flex; align-items: center; gap: 9px; }
+    .pe-cthumb { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; background: var(--surface-raised); flex-shrink: 0; }
+    .pe-cmember__role { font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--amber); width: 66px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pe-cmember__name { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 11.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pe-cmember__takes { padding-left: 35px; }
+    .pe-indiv__takes { padding-left: 0; }
+    .pe-takes { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pe-takechip { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10.5px; color: var(--subtle); background: var(--surface-mid); border: 1px solid var(--border); border-radius: 999px; padding: 3px 11px 3px 8px; cursor: pointer; }
+    .pe-takechip input { accent-color: var(--amber); margin: 0; cursor: pointer; width: 13px; height: 13px; }
+    .pe-takechip.on { color: var(--text); border-color: var(--amber-dim); }
+    .pe-notape { font-family: var(--font-mono); font-size: 9.5px; color: var(--muted); font-style: italic; }
+    .pe-item__main { flex: 1; min-width: 0; }
+    .pe-item__name { font-size: 13.5px; color: var(--text); }
+    .pe-item__role { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--amber); margin-top: 2px; }
+    .pe-take { font-family: var(--font-mono); font-size: 10.5px; color: var(--text); background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 7px; cursor: pointer; max-width: 130px; }
+    .pe-take:focus { outline: none; border-color: var(--amber); }
+    .pe-rm { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 2px 4px; flex-shrink: 0; }
+    .pe-rm:hover { color: var(--red); }
+    .pe-add { border-top: 1px solid var(--border-inner); padding-top: 14px; }
+    .pe-addrole { margin-bottom: 12px; }
+    .pe-addrole__label { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--amber-dim); margin-bottom: 6px; }
+    .pe-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pe-chip { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 11px; color: var(--text); background: var(--surface-mid); border: 1px solid var(--border); border-radius: 999px; padding: 3px 11px 3px 4px; cursor: pointer; }
+    .pe-chip:hover { border-color: var(--amber); }
+    .pe-chip img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+    .pe-chip--combo { padding-left: 11px; color: var(--amber); }
+    .pe-chip__none { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); font-style: italic; }
+
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; }
+    .d-item { min-width: 0; }
+    .d-label { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+    .d-val { font-size: 13px; color: var(--text); word-break: break-word; }
+    .d-val a { color: var(--text); }
+    .d-val a:hover { color: var(--amber); }
+    .d-full { grid-column: 1 / -1; }
+    .avail-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+    .avail-tag { font-family: var(--font-mono); font-size: 10px; padding: 3px 8px; border-radius: 4px; background: rgba(62,207,112,0.08); color: var(--green); border: 1px solid rgba(62,207,112,0.25); }
+    .avail-tag.partial { background: rgba(245,166,35,0.1); color: var(--amber); border-color: rgba(245,166,35,0.3); }
+    .dr-note { font-family: var(--font-mono); font-size: 11.5px; color: var(--amber); font-style: italic; line-height: 1.6; }
+
+    /* video lightbox */
+    .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 300; display: flex; align-items: center; justify-content: center; padding: 1.5rem; }
+    .lightbox.hidden { display: none; }
+    .lb-inner { max-width: 720px; width: 100%; text-align: center; }
+    .lb-frame { width: 100%; aspect-ratio: 16/9; background: #000; border: 1px solid var(--border); border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; color: var(--subtle); font-family: var(--font-mono); font-size: 12px; }
+    .lb-frame video { width: 100%; height: 100%; border-radius: 10px; }
+    .lb-cap { margin-top: 12px; font-family: var(--font-mono); font-size: 12px; color: var(--text); }
+    .lb-close { position: absolute; top: 18px; right: 22px; color: var(--subtle); font-size: 26px; cursor: pointer; background: none; border: none; }
+    .lb-close:hover { color: var(--amber); }
+    .lb-takes { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 12px; }
+    .lb-take { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.04em; color: var(--subtle); background: none; border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+    .lb-take:hover { color: var(--text); border-color: var(--subtle); }
+    .lb-take.on { color: #000; background: var(--amber); border-color: var(--amber); font-weight: 600; }
+    /* review mode (face scan) */
+    .lb-photoframe { position: relative; width: 100%; height: 74vh; background: #000; border: 1px solid var(--border); border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; }
+    .lb-photoframe img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    /* play affordance lives in the corner, not on the face (a full-frame headshot
+       would put a centered button right on the nose) */
+    .lb-playover { position: absolute; right: 14px; bottom: 14px; pointer-events: none; }
+    .lb-playover span { width: 44px; height: 44px; border-radius: 50%; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.25); display: flex; align-items: center; justify-content: center; font-size: 15px; color: rgba(255,255,255,0.85); padding-left: 3px; transition: background 0.12s, color 0.12s, border-color 0.12s; }
+    .lb-photoframe:hover .lb-playover span { background: var(--amber); border-color: var(--amber); color: #000; }
+    .lb-flag { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; font-weight: 700; padding: 2px 7px; border-radius: 3px; vertical-align: 1px; margin-left: 6px; }
+    .lb-flag--req { background: var(--amber); color: #000; }
+    .lb-flag--minor { background: #5bbfb5; color: #000; }
+    .lb-sl { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.05em; margin-left: 10px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); background: none; color: var(--subtle); cursor: pointer; vertical-align: 1px; }
+    .lb-sl:hover { color: var(--text); border-color: var(--subtle); }
+    .lb-sl.on { background: var(--amber); border-color: var(--amber); color: #000; font-weight: 600; }
+    .lb-hints { margin-top: 10px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); display: flex; justify-content: center; gap: 18px; }
+    .lb-hints b { color: var(--subtle); font-weight: 600; }
+    .lb-arrow { position: fixed; top: 50%; transform: translateY(-50%); font-size: 34px; color: var(--muted); background: none; border: none; cursor: pointer; padding: 18px 14px; z-index: 301; }
+    .lb-arrow:hover { color: var(--amber); }
+    .lb-arrow--prev { left: 6px; } .lb-arrow--next { right: 6px; }
+
+    .cast-empty { text-align: center; padding: 3rem 1.5rem; }
+    .cast-empty p { font-family: var(--font-mono); font-size: 12px; color: var(--subtle); }
+
+    /* ── import ── */
+    .gc-actions { display: flex; justify-content: flex-end; margin-bottom: 0.9rem; }
+    .btn-import { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--amber); background: none; border: 1px solid rgba(245,166,35,0.4); border-radius: var(--radius); padding: 7px 13px; cursor: pointer; }
+    .btn-import:hover { background: rgba(245,166,35,0.08); }
+    .import-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); width: 100%; max-width: 560px; max-height: calc(100vh - 3rem); overflow-y: auto; padding: 1.4rem; }
+    .imp-title { font-family: var(--font-display); font-size: 22px; letter-spacing: 0.04em; color: var(--amber); margin-bottom: 0.3rem; }
+    .imp-hint { font-family: var(--font-mono); font-size: 11px; color: var(--muted); margin: 0.5rem 0 1rem; line-height: 1.55; }
+    .imp-file { font-family: var(--font-mono); font-size: 12px; color: var(--text); }
+    .imp-map { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 14px; margin-bottom: 1rem; }
+    .imp-row { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .imp-row label { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+    .imp-row select { font-family: var(--font-mono); font-size: 11px; color: var(--text); background: var(--surface-mid); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 7px; cursor: pointer; }
+    .imp-row select:focus { outline: none; border-color: var(--amber); }
+    .imp-preview { font-family: var(--font-mono); font-size: 11px; color: var(--subtle); margin-bottom: 0.9rem; line-height: 1.5; }
+    .imp-err { font-family: var(--font-mono); font-size: 11px; color: var(--red); min-height: 15px; margin-bottom: 0.4rem; }
+    .imp-actions { display: flex; gap: 0.6rem; justify-content: flex-end; }
+    .btn-go { background: var(--amber); color: #000; border: none; border-radius: var(--radius); font-weight: 600; padding: 8px 18px; cursor: pointer; font-size: 13px; }
+    .btn-go:disabled { opacity: 0.45; cursor: default; }
+    .btn-cancel { background: none; border: 1px solid var(--border); color: var(--text); border-radius: var(--radius); padding: 8px 16px; cursor: pointer; font-size: 13px; }
+
+    @media (max-width: 600px) {
+      .cc-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+      .dr-top { flex-direction: column; }
+      .dr-photo, .dr-photo-wrap { width: 120px; }
+      .detail-grid { grid-template-columns: 1fr; }
+    }
+
+
+    /* ═══ Card direction (matches the job page + wrap board) ═══
+       Sections are recessed trays; people are raised cards sitting in them. Names are plain body type in white,
+       metadata is quiet, outlines do the work. Amber is kept for the one thing that is chosen, not for every label. */
+    :root { --card: #1c1c1c; --card-hover: #202020; --card-line: #2a2a2a; --card-line-hover: #444; }
+
+    /* the shared card lift: a hairline of light on top, a soft drop underneath */
+    .cc-card, .sel-row, .bk-row, .combo-card, .rb-tile {
+      background: var(--card);
+      border: 1px solid var(--card-line);
+      border-radius: 8px;
+      box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 7px 14px -6px rgba(0,0,0,.95), 0 1px 3px rgba(0,0,0,.6);
+      transition: border-color .15s, background .15s, box-shadow .15s;
+    }
+    .cc-card:hover, .sel-row:hover, .bk-row:hover, .rb-tile:hover {
+      background: var(--card-hover); border-color: var(--card-line-hover);
+      box-shadow: 0 1px 0 rgba(255,255,255,.08) inset, 0 10px 20px -6px rgba(0,0,0,.95), 0 1px 3px rgba(0,0,0,.6);
+    }
+
+    /* page chrome: the amber CASTING label and the back link go quiet */
+    .job-header__tool { color: var(--subtle); }
+    .job-header__name { font-family: var(--font-body); font-weight: 500; font-size: 18px; letter-spacing: 0; color: #fff; }
+    .job-header__back:hover { color: #fff; }
+
+    /* tabs: a recessed track, the open tab is a raised card (no solid amber slab) */
+    .tabs { background: #0c0c0c; border: 1px solid var(--border-inner); border-radius: 10px; padding: 4px; gap: 4px;
+            box-shadow: inset 0 8px 16px -8px rgba(0,0,0,.9); }
+    .tab { background: transparent; border-radius: 7px; padding: 11px 8px; color: var(--subtle); transition: color .15s, background .15s; }
+    .tab:hover { color: #fff; }
+    .tab.on { background: var(--card); color: #fff; font-weight: 500; border: 1px solid var(--card-line-hover);
+              box-shadow: 0 1px 0 rgba(255,255,255,.08) inset, 0 6px 12px -6px rgba(0,0,0,.95); }
+    .tab.on .tab__n { opacity: .6; }
+
+    /* General Call grid: the grid is a tray, each person a card */
+    .cc-grid { gap: 12px; padding: 14px; background: #0c0c0c; border-radius: 10px;
+               box-shadow: inset 0 20px 36px -14px rgba(0,0,0,.95), inset 14px 0 26px -16px rgba(0,0,0,.72), inset -14px 0 26px -16px rgba(0,0,0,.72), inset 0 -1px 0 rgba(255,255,255,.04); }
+    .cc-card { border-radius: 8px; }
+    .cc-photo { background: #141414; border-radius: 7px 7px 0 0; }
+    .cc-body { padding: 10px 12px 12px; }
+    .cc-name { font-size: 15px; font-weight: 500; color: #fff; line-height: 1.2; }
+    .cc-pronouns { color: var(--muted); }
+    .cc-num { background: rgba(0,0,0,.62); color: #fff; border: 1px solid rgba(255,255,255,.18); font-weight: 500; backdrop-filter: blur(2px); }
+    .cc-rolename { color: #aaa; }
+    .cc-sl { border-radius: 999px; }
+    .cc-sl:hover { color: #fff; border-color: #888; }
+    .cc-sl--on { background: #eee; color: #000; border-color: #eee; }   /* the chosen state is the bright one, in white */
+    .cc-sl--on:hover { background: #fff; color: #000; }
+    .cc-pass:hover { color: #fff; border-color: #888; }
+
+    /* section trays (Selects roles, Booking roles) */
+    .role-sec, .bk-sec { background: #0c0c0c; border: 1px solid var(--border-inner); border-radius: 10px; overflow: hidden;
+      box-shadow: inset 0 20px 36px -14px rgba(0,0,0,.95), inset 14px 0 26px -16px rgba(0,0,0,.72), inset -14px 0 26px -16px rgba(0,0,0,.72), inset 0 -1px 0 rgba(255,255,255,.04); }
+    .role-head, .bk-sec__head { background: transparent; border-bottom: 0; padding: 16px 18px 10px; }
+    .role-head__name, .bk-sec__name { font-size: 28px; letter-spacing: .06em; color: #ececec; }
+    .role-head__char, .bk-sec__char { color: var(--subtle); }
+    .role-head__count { color: var(--subtle); border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; letter-spacing: 0; font-size: 11px; }
+    .role-head__chev { color: #666; }
+    .role-head:hover .role-head__chev { color: #ddd; }
+    .role-present { color: var(--subtle); }
+    .role-present:hover { color: #fff; text-decoration: none; }
+    .role-body, .bk-sec { padding-bottom: 6px; }
+    .role-body { padding: 4px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+    .bk-sec { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+    .bk-sec__head { margin: 0 -12px; }
+    .role-subhead { background: none; border: 0; padding: 6px 4px 0; color: var(--subtle); }
+    .role-empty { padding: 10px 6px; }
+
+    /* person rows are the raised cards inside the trays */
+    .sel-row, .bk-row { border-bottom: 1px solid var(--card-line); }
+    .sel-row:last-child, .bk-row:last-child { border-bottom: 1px solid var(--card-line); }
+    .sel-row { padding: 12px 14px; }
+    .sel-row:hover, .bk-row:hover { background: var(--card-hover); }
+    .sel-name { font-size: 16px; color: #fff; }
+    .bk-row { padding: 11px 14px; }
+    .bk-name { font-family: var(--font-body); font-weight: 500; font-size: 15px; color: #fff; }
+    .bk-role { color: var(--subtle); }
+    .sel-thumb { border-radius: 6px; }
+
+    /* role pills and the small outline buttons: quiet by default, white on hover */
+    .role-pill { background: var(--card); border-color: var(--card-line); }
+    .role-pill:hover, .add-role-btn:hover { border-color: #888; color: #fff; }
+    .role-pill b { color: #fff; font-weight: 500; }
+    .rb-tile { background: var(--card); }
+    .combo-card { background: var(--card); }
+    .combo-card__head { background: transparent; }
+    .combo-name:focus { color: #fff; }
+
+    /* status chips: tinted outlines, not solid slabs */
+    .badge--booked  { color: var(--green); background: rgba(62,207,112,.1); border-color: rgba(62,207,112,.4); font-weight: 500; }
+    .badge--hold    { color: #5bbfb5; background: rgba(91,191,181,.1); border-color: rgba(91,191,181,.4); font-weight: 500; }
+    .badge--select  { color: #fff; background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.3); font-weight: 500; }
+
+    /* the tape chip and photo chips */
+    .vchip { background: rgba(0,0,0,.62); border-color: rgba(255,255,255,.16); }
+    .vchip:hover { border-color: #fff; color: #fff; }
+    .vchip__play { background: #eee; }
+
+    /* session chips + edit: same quiet outline family */
+    .sess__chip { background: var(--card); border-color: var(--card-line); }
+    .sess__edit:hover { color: #fff; border-color: #888; }
+    .sess__save { background: #eee; color: #000; }
+
+    /* small refinements */
+    .bk-sec__head { padding-bottom: 2px; }
+    .role-head { padding-bottom: 6px; }
+    .btn-import { color: var(--subtle); border-color: var(--card-line); background: transparent; }
+    .btn-import:hover { color: #fff; border-color: #888; }
+    /* dialogs: same raised surface, white titles */
+    .drawer, .import-box, .rb-modal { background: #141414; border-color: var(--card-line); box-shadow: 0 24px 60px -12px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.05) inset; }
+    .imp-title { color: #fff; }
+    .dr-name { color: #fff; }
+    .dr-sec__count { color: var(--subtle); }
+    .dr-num { color: #fff; }
+    .add-combo-btn { color: var(--subtle); border-color: var(--card-line); background: transparent; }
+    .add-combo-btn:hover { color: #fff; border-color: #888; background: transparent; }
+    .combos-bar__label, .combo-grp__label { color: #ececec; }
+    .combo-grp__label { color: var(--subtle); }
+    @media (max-width: 600px) {
+      .cc-grid { gap: 8px; padding: 8px; }
+      .role-body { padding: 4px 8px 10px; }
+      .bk-sec { padding: 0 8px 10px; }
+      .bk-sec__head { margin: 0 -8px; }
+      .role-head__name, .bk-sec__name { font-size: 22px; }
+      .sel-row { padding: 10px; }
+    }
+
+    /* ═══ Role cards (Selects): compact cards, drag to reorder, click to open ═══ */
+    .rc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; align-items: start; margin-bottom: 18px; }
+    .rc { position: relative; background: var(--card); border: 1px solid var(--card-line); border-radius: 10px; padding: 14px 14px 12px; cursor: grab;
+          box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 7px 14px -6px rgba(0,0,0,.95), 0 1px 3px rgba(0,0,0,.6);
+          transition: border-color .15s, background .15s, opacity .15s, transform .15s; user-select: none; }
+    .rc:hover { background: var(--card-hover); border-color: var(--card-line-hover); }
+    .rc.dragging { opacity: .35; }
+    .rc.drop-before::before, .rc.drop-after::after { content: ''; position: absolute; top: 0; bottom: 0; width: 3px; background: #fff; border-radius: 2px; }
+    .rc.drop-before::before { left: -9px; } .rc.drop-after::after { right: -9px; }
+    .rc__head { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+    .rc__titles { flex: 1; min-width: 0; }
+    .rc__title { font-family: var(--font-display); font-size: 32px; line-height: 1; letter-spacing: .06em; color: #ececec; overflow-wrap: anywhere; }
+    .rc__char { margin-top: 4px; font-size: 12px; font-style: italic; color: var(--subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rc__grip { color: #555; font-size: 14px; letter-spacing: -2px; padding-top: 4px; }
+    .rc:hover .rc__grip { color: #aaa; }
+    .rc__faces { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0 10px; cursor: pointer; }
+    .rc__face { min-width: 0; }
+    .rc__ph { position: relative; width: 100%; aspect-ratio: 3 / 4; border-radius: 5px; overflow: hidden; background: #141414; border: 1px solid var(--card-line); }
+    .rc__ph img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; }
+    .rc__ph--empty { border-style: dashed; background: transparent; }
+    .rc__ph--sel { border-color: #bbb; }
+    .rc__nm { margin-top: 5px; font-size: 10.5px; line-height: 1.25; color: #bbb; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; min-height: 2.5em; }
+    .rc__nm--empty { color: #444; font-weight: 400; }
+    .rc__meta { font-family: var(--font-mono); font-size: 10px; letter-spacing: .04em; color: var(--subtle); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .rc__more { color: #ddd; border: 1px solid var(--card-line-hover); border-radius: 999px; padding: 1px 8px; }
+    .rc__x { margin-left: auto; }
+    /* opened: spans the row and shows the full list */
+    .rc--open { grid-column: 1 / -1; cursor: default; padding-bottom: 6px; background: #0c0c0c; }
+    .rc--open:hover { background: #0c0c0c; border-color: var(--card-line); }
+    .rc--open .rc__title { font-size: 34px; }
+    .rc__body { margin: 12px -4px 0; display: flex; flex-direction: column; gap: 10px; padding: 0 4px 8px; cursor: default; user-select: text; }
+    .rc__bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    .rc__add { background: transparent; color: var(--subtle); border: 1px solid var(--card-line); border-radius: 6px; font-family: var(--font-mono); font-size: 10px; padding: 6px 8px; max-width: 220px; }
+    .rc__add:hover { color: #fff; border-color: #888; }
+    .rc-hint { font-family: var(--font-mono); font-size: 10px; color: var(--muted); letter-spacing: .04em; margin: -4px 0 12px; }
+    @media (max-width: 600px) { .rc-grid { grid-template-columns: 1fr; gap: 10px; } .rc__title { font-size: 28px; } }
+  </style>
+</head>
+<body>
+
+  <header class="job-header">
+    <a class="job-header__back" id="back-link" href="/">← Casting</a>
+    <div class="job-header__name" id="job-name">Casting</div>
+    <div class="job-header__tool">CASTING</div>
+  </header>
+
+  <main class="page">
+    <div id="cast-body"><div class="loading">Loading…</div></div>
+  </main>
+
+  <!-- add a candidate by hand: the board had no way to create a person, only
+       to pick from ones an import had already created -->
+  <div class="modal-back hidden" id="ac-back" onclick="closeAddCandidate(event)">
+    <div class="drawer ac-drawer" onclick="event.stopPropagation()">
+      <h2 class="ac-title">Add candidate</h2>
+      <form id="ac-form" onsubmit="return submitAddCandidate(event)">
+        <label class="ac-l">Name<input class="ac-i" id="ac-name" required autocomplete="off"></label>
+        <label class="ac-l">Role<select class="ac-i" id="ac-role"></select></label>
+        <div class="ac-two">
+          <label class="ac-l">Agency<input class="ac-i" id="ac-agency" autocomplete="off"></label>
+          <label class="ac-l">Agent<input class="ac-i" id="ac-agent" autocomplete="off"></label>
+        </div>
+        <div class="ac-two">
+          <label class="ac-l">Email<input class="ac-i" id="ac-email" autocomplete="off"></label>
+          <label class="ac-l">Phone<input class="ac-i" id="ac-phone" autocomplete="off"></label>
+        </div>
+        <div class="ac-two">
+          <label class="ac-l">Union<input class="ac-i" id="ac-union" placeholder="ACTRA / Non-Union"></label>
+          <label class="ac-l">Pronouns<input class="ac-i" id="ac-pronouns" autocomplete="off"></label>
+        </div>
+        <label class="ac-l">Note<textarea class="ac-i" id="ac-note" rows="2"></textarea></label>
+        <div class="ac-actions">
+          <button type="button" class="ac-btn" onclick="closeAddCandidate()">Cancel</button>
+          <button type="submit" class="ac-btn ac-btn--go" id="ac-go">Add</button>
+        </div>
+        <div class="ac-msg" id="ac-msg"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- candidate detail drawer -->
+  <div class="modal-back hidden" id="dr-back" onclick="closeDrawer(event)">
+    <div class="drawer" id="drawer" onclick="event.stopPropagation()"></div>
+  </div>
+
+  <!-- role bench (roles-bar pill → that role's shortlisted) -->
+  <div class="modal-back hidden" id="rb-back" onclick="closeRoleBench(event)">
+    <div class="rb-modal" id="rb-modal" onclick="event.stopPropagation()"></div>
+  </div>
+
+  <!-- combo slot photo picker -->
+  <div class="modal-back hidden" id="cp-back" onclick="closeSlotPicker(event)">
+    <div class="cp-modal" id="cp-modal" onclick="event.stopPropagation()"></div>
+  </div>
+
+  <!-- combo review + commit window -->
+  <div class="modal-back hidden" id="combo-review-back" onclick="closeComboReview(event)">
+    <div class="cr-modal" id="combo-review" onclick="event.stopPropagation()"></div>
+  </div>
+
+  <!-- client page editor -->
+  <div class="modal-back hidden" id="page-editor-back" onclick="closePageEditor(event)">
+    <div class="pe-modal" id="page-editor" onclick="event.stopPropagation()"></div>
+  </div>
+
+  <!-- import CSV modal -->
+  <div class="modal-back hidden" id="imp-back" onclick="closeImport(event)">
+    <div class="import-box" onclick="event.stopPropagation()">
+      <div class="imp-title">Import candidates</div>
+      <div id="imp-step1">
+        <div class="imp-hint">Upload a casting director's CSV export (e.g. Fillout). You'll confirm which column feeds which field before anything is imported. Re-importing updates existing candidates by name — no duplicates.</div>
+        <input class="imp-file" type="file" id="imp-file" accept=".csv,text/csv" onchange="onImportFile(event)">
+      </div>
+      <div id="imp-step2" class="hidden">
+        <div class="imp-hint">Map the columns (auto-detected — adjust any that are wrong). Name is required.</div>
+        <div class="imp-map" id="imp-map"></div>
+        <div class="imp-preview" id="imp-preview"></div>
+        <div class="imp-err" id="imp-err"></div>
+        <div class="imp-actions">
+          <button class="btn-cancel" onclick="closeImport()">Cancel</button>
+          <button class="btn-go" id="imp-go" onclick="doImport()">Import</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- review lightbox (face scan + tapes) -->
+  <div class="lightbox hidden" id="lightbox" onclick="closeVideo(event)">
+    <button class="lb-close" onclick="closeVideo()">&times;</button>
+    <button class="lb-arrow lb-arrow--prev" onclick="event.stopPropagation();lbNav(-1)" title="Previous (←)">‹</button>
+    <button class="lb-arrow lb-arrow--next" onclick="event.stopPropagation();lbNav(1)" title="Next (→)">›</button>
+    <div class="lb-inner" id="lb-inner"></div>
+  </div>
+
+  <script>
+    const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const params = new URLSearchParams(location.search);
+    const JOB = (params.get('job') || '').trim();
+    document.getElementById('job-name').textContent = JOB || 'Casting';
+
+    // Derived "furthest stage" labels — the pipeline model (three axes) lives on
+    // the server (src/pipeline.js); status is derived from the milestones. Labels
+    // carry the rename: hold=Booked (pending), booked=Confirmed (on call sheet),
+    // select=Client-approved tier, recommend=Recco.
+    const STATUS = {
+      booked:    { label: 'Confirmed', order: 0 },
+      hold:      { label: 'Booked',    order: 1 },
+      select:    { label: 'Approved',  order: 2 },
+      recommend: { label: 'Recco',     order: 3 },
+      backup:    { label: 'Backup',    order: 4 },
+      callback:  { label: 'Callback',  order: 5 },
+      shortlist: { label: 'Shortlist', order: 6 },
+      submitted: { label: 'Submitted', order: 7 },
+      pass:      { label: 'Pass',      order: 8 },
+    };
+    // 'submitted' = assigned to a role but not yet shortlisted; lives in General
+    // Call only. Everything shortlisted+ (incl. Pass, as a decision record) shows
+    // on the Selects board.
+    const onSelects = st => !!st && st !== 'submitted';
+    let hidePassed = false;
+
+    async function togglePass(id) {
+      const c = byId(id); if (!c) return;
+      try {
+        const res = await api.send('POST', `/api/casting/candidates/${id}/pass`, { on: !c.passed });
+        c.passed = !!(res && res.passed);
+        render();
+      } catch (e) {
+        if (e.message !== 'auth') alert('Could not update that.');
+      }
+    }
+    function statusBadge(code) {
+      const m = STATUS[code] || STATUS.shortlist;
+      return `<span class="badge badge--${code}">${esc(m.label)}</span>`;
+    }
+
+    // ── API client (same-origin; the session cookie carries the tenant) ──
+    function toLogin() { location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search); }
+    const api = {
+      async get(path) {
+        const r = await fetch(path, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        if (r.status === 401) { toLogin(); throw new Error('auth'); }
+        if (!r.ok) throw new Error('load_failed');
+        return r.json();
+      },
+      async send(method, path, body) {
+        const r = await fetch(path, {
+          method, headers: { 'Content-Type': 'application/json' },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        if (r.status === 401) { toLogin(); throw new Error('auth'); }
+        if (!r.ok) { let j = null; try { j = await r.json(); } catch (e) {} throw new Error((j && j.error) || ('http_' + r.status)); }
+        return r.status === 204 ? null : r.json();
+      },
+    };
+
+    let board = { project: null, roles: [], candidates: [], combos: [] };
+    let roles = [];
+    let cands = [];
+    let combos = [];
+    let pages = [];
+    const byId = id => cands.find(c => c.id === id);
+    const roleById = id => roles.find(r => r.id === id);
+    const comboById = id => combos.find(c => c.id === id);
+    const pageById = id => pages.find(p => p.id === id);
+
+    // Headshot: real uploaded headshot (Wasabi, presigned via /media) when set,
+    // else a stable placeholder avatar keyed on the name so cards aren't blank.
+    // _hsv busts the browser cache after a replace within the session.
+    function photoUrl(c) {
+      if (c && c.headshotKey) return `/api/casting/media?key=${encodeURIComponent(c.headshotKey)}${c._hsv ? '&v=' + c._hsv : ''}`;
+      const seed = encodeURIComponent(((c && c.name) || '').trim());
+      return `https://api.dicebear.com/7.x/avataaars/svg?seed=${seed}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf`;
+    }
+    const isPlaceholder = c => !(c && c.headshotKey);
+    // Custom framing (drag-to-reframe + zoom) — pan via object-position, zoom via
+    // a transform on top of it. framingStyle (pos+zoom) is only safe where the
+    // photo has an overflow:hidden wrapper (General Call card, drawer) since a
+    // scale transform can otherwise visually spill into neighboring elements;
+    // the smaller reused thumbnails (Selects/Booking/combo picker) use
+    // framingPosStyle — pan only, always safe, no wrapper needed.
+    function framingPosStyle(c) {
+      return `object-position:${(c && c.headshotPos) || '50% 50%'}`;
+    }
+    function framingStyle(c) {
+      return `${framingPosStyle(c)};transform:scale(${(c && c.headshotScale) || 1})`;
+    }
+
+    async function loadBoard() {
+      const el = document.getElementById('cast-body');
+      el.innerHTML = '<div class="loading">Loading…</div>';
+      try {
+        board = await api.get(`/api/casting/board?job=${encodeURIComponent(JOB)}`);
+        roles = board.roles || [];
+        cands = board.candidates || [];
+        combos = board.combos || [];
+        pages = board.pages || [];
+        render();
+        const openId = params.get('open'); if (openId && byId(openId)) openDrawer(openId); // deep-link a drawer
+        const revId = params.get('review'); if (revId && comboById(revId)) openComboReview(revId); // deep-link a combo review
+        const pgId = params.get('page'); if (pgId && pageById(pgId)) openPageEditor(pgId); // deep-link a page editor
+      } catch (e) {
+        if (e.message === 'auth') return;
+        el.innerHTML = `<div class="load-err">Couldn't load casting. <a href="#" onclick="loadBoard();return false;">Retry</a></div>`;
+      }
+    }
+
+    let activeTab = ['general', 'selects', 'booking'].includes(params.get('tab')) ? params.get('tab') : 'general';
+    function setTab(t) { activeTab = t; render(); }
+
+    function render() {
+      const el = document.getElementById('cast-body');
+      const assignedCount = cands.reduce((n, c) => n + (Object.values(c.assignments || {}).some(onSelects) ? 1 : 0), 0);
+      const bookingCount = cands.reduce((n, c) => n + Object.values(c.assignments || {}).filter(onSelects).length, 0);
+      const body = activeTab === 'general' ? generalView() : activeTab === 'booking' ? bookingView() : selectsView();
+      el.innerHTML = `
+        ${sessionBar()}
+        <div class="tabs">
+          <button class="tab ${activeTab==='general'?'on':''}" onclick="setTab('general')">General Call<span class="tab__n">${cands.length}</span></button>
+          <button class="tab ${activeTab==='selects'?'on':''}" onclick="setTab('selects')">Selects<span class="tab__n">${assignedCount}</span></button>
+          <button class="tab ${activeTab==='booking'?'on':''}" onclick="setTab('booking')">Booking<span class="tab__n">${bookingCount}</span></button>
+        </div>
+        <div id="tab-body">${body}</div>`;
+    }
+
+    // ── GENERAL CALL ──
+    function generalView() {
+      const actions = `<div class="gc-actions"><button class="btn-import" onclick="openImport()">⇪ Import CSV</button></div>`;
+      if (!cands.length) return actions + `<div class="cast-empty"><p>No submissions yet. Import a casting director's export to get started.</p></div>`;
+      const nPassed = cands.filter(c => c.passed).length;
+      const shown = hidePassed ? cands.filter(c => !c.passed) : cands;
+      const filter = nPassed
+        ? `<button class="btn-import ${hidePassed ? 'on' : ''}" onclick="hidePassed=!hidePassed;render()">
+             ${hidePassed ? `Show passed (${nPassed})` : `Hide passed (${nPassed})`}</button>`
+        : '';
+      return actions.replace('</div>', filter + '</div>')
+        + `<div class="cc-grid">${shown.map(generalCard).join('')}</div>`;
+    }
+    // An actor is normally in for ONE role (preassigned from the CSV's Role column
+    // or set here). primaryAssignment = that role + its status.
+    function primaryAssignment(c) {
+      const ks = Object.keys(c.assignments || {});
+      if (!ks.length) return null;
+      return { roleId: ks[0], status: c.assignments[ks[0]] };
+    }
+    function generalCard(c) {
+      const pr = primaryAssignment(c);
+      // Role shown as text (assign/change happens in the drawer). Shortlisting is
+      // the ONE quick action on the card, and it's the SAME control either way —
+      // role has nothing to do with whether someone can be shortlisted, only with
+      // which mechanism records it under the hood (a role's assignment status vs.
+      // the role-independent flag). Further pipeline stages (Recco/Approved/
+      // Booked/Confirmed/Backup/Callback/Pass) still show their own distinct badge
+      // since those carry more information than plain "shortlisted".
+      const roleLabel = pr
+        ? `<span class="cc-rolename">${esc((roleById(pr.roleId) || {}).name || '—')}</span>`
+        : `<span class="cc-norole">No role — tap to assign</span>`;
+      let slControl;
+      if (pr && pr.status !== 'submitted' && pr.status !== 'shortlist') {
+        slControl = statusBadge(pr.status); // further along than shortlist — show the real stage
+      } else {
+        const on = pr ? pr.status === 'shortlist' : !!c.generalShortlist;
+        slControl = on
+          ? `<button class="cc-sl cc-sl--on" onclick="event.stopPropagation();unshortlist('${c.id}')">✓ Shortlisted</button>`
+          : `<button class="cc-sl" onclick="event.stopPropagation();doShortlist('${c.id}')">Shortlist</button>`;
+      }
+      const roleCtrl = roleLabel + slControl;
+      const nt = (c.tapes || []).length;
+      const video = nt
+        ? `<span class="vchip" onclick="event.stopPropagation();openVideo('${c.id}')"><span class="vchip__play">▶</span>${nt > 1 ? nt + ' tapes' : 'Tape'}</span>`
+        : `<span class="vchip vchip--none">No tape</span>`;
+      return `<div class="cc-card ${c.passed ? 'is-passed' : ''}" onclick="openDrawer('${c.id}')">
+        <div class="cc-photo ${isPlaceholder(c)?'is-empty':''}" onclick="event.stopPropagation();openReview('${c.id}')" ondragover="dzOver(event)" ondragleave="dzLeave(event)" ondrop="onPhotoDrop(event,'${c.id}')">
+          <img src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy" style="${esc(framingStyle(c))}">
+          ${c.number ? `<div class="cc-num">${esc(c.number)}</div>` : ''}
+          <div class="cc-flags">${c.requested ? '<span class="cc-flag cc-flag--req" title="Requested talent">REQ</span>' : ''}${c.minor ? '<span class="cc-flag cc-flag--minor" title="Minor — guardian/permit">MINOR</span>' : ''}</div>
+          <button class="cc-cam" title="Set headshot" onclick="event.stopPropagation();pickHeadshot('${c.id}')">📷</button>
+          <button class="cc-pass" title="${c.passed ? 'Bring them back in' : 'Pass — seen, not for us'}"
+                  onclick="event.stopPropagation();togglePass('${c.id}')">${c.passed ? '↩' : '✕'}</button>
+          ${c.passed ? '<div class="cc-passed">Passed</div>' : ''}
+          <div class="cc-photo__video">${video}</div>
+        </div>
+        <div class="cc-body">
+          <div class="cc-name">${esc(c.name)}</div>
+          <div class="cc-pronouns">${esc(c.pronouns) || '&nbsp;'}</div>
+          <div class="cc-roles">${roleCtrl}</div>
+        </div>
+      </div>`;
+    }
+
+    // Assign / change / clear an actor's role from the card (keeps their status
+    // when moving roles; new assignment lands at 'submitted').
+    async function assignRole(id, roleId) {
+      const c = byId(id); if (!c) return;
+      c.assignments = c.assignments || {};
+      const cur = primaryAssignment(c);
+      if (cur && cur.roleId === roleId) return;
+      try {
+        if (cur) { await api.send('DELETE', '/api/casting/assignments', { candidateId: id, roleId: cur.roleId }); delete c.assignments[cur.roleId]; }
+        if (roleId) {
+          const status = cur ? cur.status : 'submitted';
+          const res = await api.send('PUT', '/api/casting/assignments', { candidateId: id, roleId, status });
+          c.assignments[roleId] = (res && res.status) || status;
+        }
+        render();
+      } catch (e) {
+        if (e.message === 'auth') return;
+        alert('Could not update the role.');
+      }
+    }
+    // One-tap shortlist toggle — the SAME action for every candidate. If they
+    // have a role, it promotes that role's assignment from 'submitted' onto the
+    // Selects board; if not, it sets the role-independent flag. Either way the
+    // card shows the identical button/checkmark; the routing is invisible to the user.
+    async function doShortlist(id) {
+      const c = byId(id); if (!c) return;
+      const cur = primaryAssignment(c);
+      try {
+        if (cur) {
+          const res = await api.send('PUT', '/api/casting/assignments', { candidateId: id, roleId: cur.roleId, status: 'shortlist' });
+          c.assignments[cur.roleId] = (res && res.status) || 'shortlist';
+        } else {
+          const res = await api.send('POST', `/api/casting/candidates/${id}/shortlist`);
+          c.generalShortlist = !!(res && res.generalShortlist);
+        }
+        render();
+      } catch (e) {
+        if (e.message === 'auth') return;
+        alert('Could not shortlist.');
+      }
+    }
+    // Tap a "✓ Shortlisted" control to undo it — same symmetry as doShortlist.
+    async function unshortlist(id) {
+      const c = byId(id); if (!c) return;
+      const cur = primaryAssignment(c);
+      try {
+        if (cur) {
+          const res = await api.send('PUT', '/api/casting/assignments', { candidateId: id, roleId: cur.roleId, status: 'submitted' });
+          c.assignments[cur.roleId] = (res && res.status) || 'submitted';
+        } else {
+          const res = await api.send('DELETE', `/api/casting/candidates/${id}/shortlist`);
+          c.generalShortlist = !!(res && res.generalShortlist);
+        }
+        render();
+      } catch (e) {
+        if (e.message === 'auth') return;
+        alert('Could not update shortlist.');
+      }
+    }
+
+    // ── SELECTS (role-based) ──
+    const collapsedRoles = new Set();
+    function selectsView() {
+      const pills = roles.map(r => {
+        const n = roleContenders(r).all.length;
+        return `<button class="role-pill" onclick="openRoleBench('${r.id}')" title="See everyone shortlisted for ${esc(r.name)}"><b>${esc(r.name)}</b> · ${esc(r.character || '')}<span class="rp-n">${n}</span></button>`;
+      }).join('');
+      let html = `<div class="roles-bar">
+        <span class="roles-bar__label">Roles</span>
+        ${pills}
+        <button class="add-role-btn" onclick="addRole()">+ Add role</button>
+        <button class="add-role-btn" onclick="openAddCandidate()">+ Add candidate</button>
+        <button class="add-role-btn danger" onclick="deleteBoard()">Delete board</button>
+      </div>`;
+      if (!roles.length) return html + `<div class="cast-empty"><p>Add a role to start building selects.</p></div>`;
+      html += generalCallSection();
+      html += `<div class="rc-hint">Drag a role card to reorder the roles. Click a card to open it.</div><div class="rc-grid" id="rc-grid">${roles.map(roleCard).join('')}</div>`;
+      html += combosSection();
+      html += pagesSection();
+      return html;
+    }
+
+    // ── CLIENT PAGES: curated, named lookbooks — a passive tokenized link the
+    // client reviews (see /present/<token>). Assign individuals and/or combos;
+    // per actor pick which take plays. Approvals come back off-platform → you tick
+    // Client-approved on the pipeline. (spec §"Client presentation = curated pages")
+    function pagesSection() {
+      let html = `<div class="combos-bar" style="margin-top:1.4rem">
+        <span class="combos-bar__label">Client pages</span>
+        <span class="combos-bar__hint">Curate a lookbook to send — pick who the client sees and which take plays.</span>
+        <button class="add-combo-btn" onclick="newPage()">+ New page</button>
+      </div>`;
+      if (!pages.length) return html + `<div class="combos-empty">No pages yet. Build one to present the client a curated selection.</div>`;
+      html += `<div class="page-cards">${pages.map(pageCard).join('')}</div>`;
+      return html;
+    }
+    function pageCard(pg) {
+      return `<div class="page-card">
+        <div class="page-card__main" onclick="openPageEditor('${pg.id}')">
+          <div class="page-card__name">${esc(pg.name)}</div>
+          <div class="page-card__meta">${pg.items} ${pg.items === 1 ? 'item' : 'items'}</div>
+        </div>
+        <div class="page-card__acts">
+          <button class="pg-act" title="Copy client link" onclick="event.stopPropagation();copyPageLink('${pg.token}')">🔗</button>
+          <button class="pg-act" title="Open the client view" onclick="event.stopPropagation();openPagePreview('${pg.token}')">↗</button>
+          <button class="pg-act pg-act--del" title="Delete page" onclick="event.stopPropagation();deletePage('${pg.id}')">✕</button>
+        </div>
+      </div>`;
+    }
+
+    // ── COMBINATIONS: named, freely-labelled assembled casts (client options) ──
+    // e.g. an "Older Family" vs a "Younger Family". Each combo picks one actor per
+    // role from that role's selects; Duplicate spins a variant to swap a few picks.
+    function combosSection() {
+      // cluster by the free-text group label; ungrouped ('') first, in creation order.
+      const byGrp = {}; const order = [];
+      for (const cb of combos) { const g = cb.grp || ''; if (!(g in byGrp)) { byGrp[g] = []; order.push(g); } byGrp[g].push(cb); }
+      let html = `<div class="combos-bar">
+        <span class="combos-bar__label">Combinations</span>
+        <span class="combos-bar__hint">Assemble named options to present — an older vs younger family, etc.</span>
+        <button class="add-combo-btn" onclick="newCombo()">+ New combination</button>
+      </div>`;
+      if (!combos.length) return html + `<div class="combos-empty">No combinations yet. Build one to present the client an assembled cast.</div>`;
+      html += order.map(g => {
+        const label = g ? `<div class="combo-grp__label">${esc(g)}</div>` : '';
+        return `<div class="combo-grp">${label}<div class="combo-cards">${byGrp[g].map(comboCard).join('')}</div></div>`;
+      }).join('');
+      return html;
+    }
+    function comboCard(cb) {
+      // A combo is a FREE assembly — its members, in order, plus an Add tile.
+      // Any number of people, several per role, roles optional (a member picked
+      // from "everyone else" carries no role tag). Tap a face = review lightbox.
+      const rows = (cb.members || []).map(m => {
+        const c = byId(m.candidateId); if (!c) return '';
+        const r = m.roleId ? roleById(m.roleId) : null;
+        return `<div class="combo-slot combo-member" onclick="openReview('${c.id}')" title="${esc(c.name)}">
+          <button class="cm-x" title="Remove from this combination" onclick="event.stopPropagation();removeComboMember('${cb.id}','${m.id}')">✕</button>
+          <img class="combo-thumb" src="${esc(photoUrl(c))}" alt="" loading="lazy">
+          <span class="combo-slot__role">${r ? esc(r.name) : '&nbsp;'}</span>
+          <span class="combo-slot__name">${esc(c.name)}</span>
+        </div>`;
+      }).join('');
+      const add = `<button class="combo-slot combo-slot--empty combo-add" onclick="openMemberPicker('${cb.id}')">
+          <span class="combo-thumb combo-thumb--empty">+</span>
+          <span class="combo-slot__role">&nbsp;</span>
+          <span class="combo-slot__name">Add people…</span>
+        </button>`;
+      const rows2 = rows + add;
+      return `<div class="combo-card">
+        <div class="combo-card__head">
+          <input class="combo-name" value="${esc(cb.name)}" title="Rename" onclick="event.stopPropagation()" onchange="renameCombo('${cb.id}',this.value)">
+          <div class="combo-card__actions">
+            <button class="combo-act" title="Duplicate to a variant" onclick="duplicateCombo('${cb.id}')">⧉</button>
+            <button class="combo-act combo-act--del" title="Delete" onclick="deleteCombo('${cb.id}')">✕</button>
+          </div>
+        </div>
+        <div class="combo-slots">${rows2}</div>
+        <button class="combo-review-btn" onclick="openComboReview('${cb.id}')">Review &amp; commit →</button>
+      </div>`;
+    }
+    async function newCombo() {
+      const name = (prompt('Name this combination — anything (e.g. "Older Family", "Client fave", "Option B"):') || '').trim();
+      if (!name) return;
+      const grp = (prompt('Group it under a label? Optional (e.g. "Family"). Leave blank for none:') || '').trim();
+      try { const cb = await api.send('POST', '/api/casting/combos', { job: JOB, name, grp }); combos.push(cb); render(); }
+      catch (e) { if (e.message==='auth') return; alert('Could not create the combination.'); }
+    }
+    async function renameCombo(id, name) {
+      const cb = comboById(id); if (!cb) return;
+      name = (name || '').trim();
+      if (!name || name === cb.name) { render(); return; }
+      try { const r = await api.send('PUT', '/api/casting/combos/'+id, { name }); Object.assign(cb, r); render(); }
+      catch (e) { if (e.message==='auth') return; alert('Could not rename.'); render(); }
+    }
+    async function deleteCombo(id) {
+      const cb = comboById(id); if (!cb) return;
+      if (!confirm(`Delete combination "${cb.name}"?`)) return;
+      try { await api.send('DELETE', '/api/casting/combos/'+id); combos = combos.filter(x => x.id !== id); render(); }
+      catch (e) { if (e.message==='auth') return; alert('Could not delete.'); }
+    }
+    async function duplicateCombo(id) {
+      try { const cb = await api.send('POST', `/api/casting/combos/${id}/duplicate`, {}); combos.push(cb); render(); }
+      catch (e) { if (e.message==='auth') return; alert('Could not duplicate.'); }
+    }
+    async function removeComboMember(cbId, memberId) {
+      const cb = comboById(cbId); if (!cb) return;
+      try { const r = await api.send('DELETE', `/api/casting/combos/${cbId}/members/${memberId}`); Object.assign(cb, r); render(); }
+      catch (e) { if (e.message==='auth') return; alert('Could not remove.'); }
+    }
+    async function setMemberRole(cbId, memberId, roleId) {
+      const cb = comboById(cbId); if (!cb) return;
+      try {
+        const r = await api.send('PUT', `/api/casting/combos/${cbId}/members/${memberId}`, { roleId: roleId || null });
+        Object.assign(cb, r); render();
+        if (!document.getElementById('combo-review-back').classList.contains('hidden')) openComboReview(cbId);
+      } catch (e) { if (e.message==='auth') return; alert('Could not change the role.'); }
+    }
+
+    // Member picker — one window, EVERYONE in it: each role's contenders grouped,
+    // then everyone else from the general call. Tap to add, tap again to remove;
+    // stays open so a whole combo assembles in one visit. A face picked from a
+    // role group carries that role tag; from "everyone else", no tag.
+    let pickerCtx = null;
+    function openMemberPicker(cbId) {
+      const cb = comboById(cbId); if (!cb) return;
+      // Remember if we opened over the review window, so closing returns to it refreshed.
+      const reviewOpen = !document.getElementById('combo-review-back').classList.contains('hidden');
+      pickerCtx = { cbId, reviewOpen };
+      renderMemberPicker();
+      document.getElementById('cp-back').classList.remove('hidden');
+    }
+    function renderMemberPicker() {
+      if (!pickerCtx) return;
+      const cb = comboById(pickerCtx.cbId); if (!cb) return;
+      const has = (candId, roleId) => (cb.members || []).some(m => m.candidateId === candId && (m.roleId || null) === (roleId || null));
+      const tile = (c, roleId) => `
+        <button class="cp-tile ${has(c.id, roleId) ? 'sel' : ''}" onclick="toggleComboMember('${c.id}',${roleId ? `'${roleId}'` : 'null'})">
+          <img class="cp-photo" src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy" style="${esc(framingPosStyle(c))}">
+          <span class="cp-name">${esc(c.name)}</span>
+        </button>`;
+      let html = '';
+      const used = new Set();
+      for (const r of roles) {
+        const { primaries, backups } = roleContenders(r);
+        const pool = primaries.concat(backups);
+        pool.forEach(c => used.add(c.id));
+        if (pool.length) html += `<div class="cp-sec">${esc(r.name)}${r.character ? ` · ${esc(r.character)}` : ''}</div>` + pool.map(c => tile(c, r.id)).join('');
+      }
+      const rest = cands.filter(c => !used.has(c.id));
+      if (rest.length) html += `<div class="cp-sec">Everyone else</div>` + rest.map(c => tile(c, null)).join('');
+      if (!html) html = `<div class="cp-empty">No candidates yet.</div>`;
+      document.getElementById('cp-modal').innerHTML = `
+        <div class="cp-head">
+          <span class="cp-title">${esc(cb.name)}</span>
+          <span class="cp-char">tap to add · tap again to remove</span>
+          <button class="cp-done" onclick="closeSlotPicker()">Done</button>
+        </div>
+        <div class="cp-grid">${html}</div>`;
+    }
+    async function toggleComboMember(candId, roleId) {
+      if (!pickerCtx) return;
+      const cb = comboById(pickerCtx.cbId); if (!cb) return;
+      const ex = (cb.members || []).find(m => m.candidateId === candId && (m.roleId || null) === (roleId || null));
+      try {
+        const r = ex ? await api.send('DELETE', `/api/casting/combos/${cb.id}/members/${ex.id}`)
+                     : await api.send('POST', `/api/casting/combos/${cb.id}/members`, { candidateId: candId, roleId: roleId || undefined });
+        Object.assign(cb, r); render(); renderMemberPicker();
+      } catch (e) { if (e.message==='auth') return; alert('Could not update the combination.'); }
+    }
+    function closeSlotPicker(e) {
+      if (e && e.target !== document.getElementById('cp-back')) return;
+      document.getElementById('cp-back').classList.add('hidden');
+      const wasReview = pickerCtx && pickerCtx.reviewOpen, cbId = pickerCtx && pickerCtx.cbId;
+      pickerCtx = null;
+      if (wasReview) openComboReview(cbId);   // back to the review with the changes shown
+    }
+    // "Present to client →" (combo) — spin up a page seeded with this combo, open the editor.
+    async function presentCombo(id) {
+      const cb = comboById(id); if (!cb) return;
+      try {
+        const pg = await api.send('POST', '/api/casting/pages', { job: JOB, name: cb.name });
+        await api.send('POST', `/api/casting/pages/${pg.id}/items`, { kind: 'combo', refId: id });
+        pg.items = 1; pages.push(pg); render();
+        closeComboReview(); openPageEditor(pg.id);
+      } catch (e) { if (e.message === 'auth') return; alert('Could not start the page.'); }
+    }
+
+    // ── combo review window: see the assembled cast big, then commit the whole
+    // combo at once — Recommend (internal tier) / Put on hold / Book (Job Log). ──
+    function openComboReview(id) {
+      const cb = comboById(id); if (!cb) return;
+      document.getElementById('combo-review').innerHTML = comboReviewHtml(cb);
+      document.getElementById('combo-review-back').classList.remove('hidden');
+    }
+    function closeComboReview(e) {
+      if (e && e.target !== document.getElementById('combo-review-back')) return;
+      document.getElementById('combo-review-back').classList.add('hidden');
+    }
+    // Tapping a member's status in the review changes it (not swap the actor): jump to
+    // that actor's drawer, where the progress strip / rank / disposition live.
+    // Tapping a member's status opens their drawer to change it, remembering the combo
+    // so closing the drawer drops you back INTO the review (not out to the board).
+    let comboReviewReturn = null;
+    function comboMemberStatus(candId, comboId) { comboReviewReturn = comboId; closeComboReview(); openDrawer(candId); }
+    // A member's actionable role = its tag, else the actor's own assignment —
+    // so bulk actions still work on people added without a role tag.
+    function memberEffRole(m, c) {
+      if (m.roleId) return m.roleId;
+      const pr = primaryAssignment(c);
+      return pr ? pr.roleId : null;
+    }
+    function comboReviewHtml(cb) {
+      // The assembled cast, big — every member in order, plus Add. Tap a face for
+      // the review lightbox; ✕ removes; status badge jumps to the drawer.
+      const cast = (cb.members || []).length ? cb.members.map(m => {
+        const c = byId(m.candidateId); if (!c) return '';
+        const r = m.roleId ? roleById(m.roleId) : null;
+        const nt = (c.tapes || []).length;
+        const tape = nt ? `<button class="cr-tape" onclick="event.stopPropagation();openVideo('${c.id}')">▶ ${nt > 1 ? nt + ' tapes' : 'Tape'}</button>` : '';
+        const effR = memberEffRole(m, c);
+        const st = effR ? (c.assignments || {})[effR] : null;
+        // Role is editable in place — a member can be retagged to any role (or none)
+        // without leaving the window.
+        const roleSel = `<select class="cr-roleselect" title="Change this member's role" onclick="event.stopPropagation()" onchange="setMemberRole('${cb.id}','${m.id}',this.value)">
+            <option value=""${r ? '' : ' selected'}>— no role —</option>
+            ${roles.map(x => `<option value="${x.id}"${r && r.id === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}
+          </select>`;
+        return `<div class="cr-slot cr-slot--pick" onclick="openReview('${c.id}')" title="${esc(c.name)}">
+          <img class="cr-photo" src="${esc(photoUrl(c))}" alt="${esc(c.name)}">
+          <div class="cr-info">
+            <div class="cr-role">${roleSel}${r && r.character ? ` <span class="cr-char">${esc(r.character)}</span>` : ''}</div>
+            <div class="cr-name">${esc(c.name)} ${flagPills(c).join('')}</div>
+            <div class="cr-meta">${esc(c.agency || '')} ${tape} ${st ? `<span class="cr-statustap" title="Change status" onclick="event.stopPropagation();comboMemberStatus('${c.id}','${cb.id}')">${statusBadge(st)}</span>` : ''}</div>
+          </div>
+          <button class="cm-x cr-x" title="Remove from this combination" onclick="event.stopPropagation();removeComboMember('${cb.id}','${m.id}');openComboReview('${cb.id}')">✕</button>
+        </div>`;
+      }).join('') : `<div class="cr-empty">No one in this combination yet.</div>`;
+      const addBtn = `<div class="cr-slot cr-slot--pick cr-slot--empty" onclick="openMemberPicker('${cb.id}')">
+          <span class="cr-photo cr-photo--empty"></span>
+          <div class="cr-info"><div class="cr-name cr-name--empty">+ Add people…</div></div>
+        </div>`;
+      const n = (cb.members || []).length;
+      const actions = n ? `
+        <button class="cr-act cr-act--rec" onclick="comboAction('${cb.id}','recommend')">Recommend</button>
+        <button class="cr-act cr-act--hold" onclick="comboAction('${cb.id}','hold')">Book</button>
+        <button class="cr-act cr-act--book" onclick="comboAction('${cb.id}','book')">Confirm</button>
+        <button class="cr-act cr-act--present" onclick="presentCombo('${cb.id}')">Present ▷</button>` : '';
+      return `
+        <div class="cr-head">
+          <div class="cr-title">${cb.grp ? `<span class="cr-grp">${esc(cb.grp)}</span>` : ''}<span class="cr-name-big">${esc(cb.name)}</span></div>
+          <button class="cr-close" onclick="closeComboReview()">&times;</button>
+        </div>
+        <div class="cr-body">${cast}${addBtn}</div>
+        <div class="cr-actions">${actions}</div>
+        ${n ? `<div class="cr-note">Applies to all ${n} in this combo. Book / Confirm write to the HoldCrew Job Log (Confirm → call sheet); Recommend is internal.</div>` : ''}`;
+    }
+    async function comboAction(comboId, action) {
+      const cb = comboById(comboId); if (!cb) return;
+      const filled = (cb.members || []).map(m => {
+        const c = byId(m.candidateId); if (!c) return null;
+        const roleId = memberEffRole(m, c);
+        return roleId ? { roleId, candId: c.id } : null;
+      }).filter(Boolean);
+      if (!filled.length) return;
+      const verb = { recommend: 'Recommend', hold: 'Book', book: 'Confirm' }[action];
+      const writes = action !== 'recommend';
+      if (!confirm(`${verb} all ${filled.length} in "${cb.name}"?${writes ? '\n\nThis writes them to the HoldCrew Job Log.' : ''}`)) return;
+      let ok = 0, warn = 0;
+      for (const { roleId, candId } of filled) {
+        const c = byId(candId); if (!c) continue;
+        try {
+          if (action === 'recommend') {
+            const res = await api.send('PUT', '/api/casting/assignments', { candidateId: candId, roleId, status: 'recommend' });
+            c.assignments = c.assignments || {}; c.assignments[roleId] = (res && res.status) || 'recommend'; ok++;
+          } else {
+            const res = await api.send('POST', `/api/casting/candidates/${candId}/${action}`, { roleId });
+            c.assignments = c.assignments || {}; c.assignments[roleId] = action === 'book' ? 'booked' : 'hold';
+            if (res && res.promoted === false) warn++; else ok++;
+          }
+        } catch (e) { if (e.message === 'auth') return; warn++; }
+      }
+      openComboReview(comboId); render();
+      toast(warn ? `${verb}: ${ok} done, ${warn} with a Job Log issue — retry.` : `${verb} — ${ok} updated.`, warn > 0);
+    }
+    // Selects board = shortlisted+ (candidates still at 'submitted' stay in the
+    // General Call until they're shortlisted). Backups (rank=backup) are relegated
+    // selects, so split them onto a sub-bench below the primary contenders.
+    // roleContenders is the ONE source of that grouping/order — roleSection renders
+    // it and the review lightbox scans it, so arrows always match the visible order.
+    function roleContenders(r) {
+      const byStatus = (a, b) => (STATUS[a.assignments[r.id]].order - STATUS[b.assignments[r.id]].order) || a.name.localeCompare(b.name);
+      const all = cands.filter(c => c.assignments && r.id in c.assignments && onSelects(c.assignments[r.id]));
+      const isBackup = c => pipeFor(c, r.id).rank === 'backup';
+      return { all, primaries: all.filter(c => !isBackup(c)).sort(byStatus), backups: all.filter(isBackup).sort(byStatus) };
+    }
+    // ── ROLE CARDS (Selects): small card per role — 4 faces, big title, 4 names. Click opens it
+    // (full list below, same rows as before); drag a card to reorder the roles (saved as role.ord).
+    let openRoleId = null;
+    function shortName(n) { return String(n || '').trim(); }
+    function roleCard(r) {
+      const { all, primaries, backups } = roleContenders(r);
+      const open = openRoleId === r.id;
+      const nSel = all.filter(c => ['select','booked'].includes(c.assignments[r.id])).length;
+      const shown = primaries.concat(backups).slice(0, 4), extra = Math.max(0, all.length - 4);
+      const head = `<div class="rc__head" onclick="toggleRoleCard('${r.id}')">
+          <span class="rc__grip" title="Drag to reorder">⋮⋮</span>
+          <div class="rc__titles"><div class="rc__title">${esc(r.name)}</div>${r.character ? `<div class="rc__char">${esc(r.character)}</div>` : ''}</div>
+        </div>`;
+      if (!open) {
+        const faces = [0,1,2,3].map(i => {
+          const c = shown[i];
+          return c
+            ? `<div class="rc__face"><div class="rc__ph ${['select','booked'].includes(c.assignments[r.id]) ? 'rc__ph--sel' : ''}"><img src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy" draggable="false" style="${esc(framingPosStyle(c))}"></div><div class="rc__nm">${esc(shortName(c.name))}</div></div>`
+            : `<div class="rc__face"><div class="rc__ph rc__ph--empty"></div><div class="rc__nm rc__nm--empty">${i === 0 && !all.length ? 'No one yet' : '&nbsp;'}</div></div>`;
+        }).join('');
+        return `<div class="rc" draggable="true" data-id="${r.id}" ondragstart="rcDragStart(event,'${r.id}')" ondragover="rcDragOver(event,'${r.id}')" ondragleave="rcDragLeave(event)" ondrop="rcDrop(event,'${r.id}')" ondragend="rcDragEnd()">
+          ${head}
+          <div class="rc__faces" onclick="toggleRoleCard('${r.id}')">${faces}</div>
+          <div class="rc__meta"><span>${all.length} in contention${nSel ? ` · ${nSel} select` : ''}</span>${extra ? `<span class="rc__more">+${extra} more</span>` : ''}</div>
+        </div>`;
+      }
+      const rows = all.length
+        ? primaries.map(c => selRow(c, r.id)).join('')
+          + (backups.length ? `<div class="role-subhead">Backups <span class="role-subhead__n">${backups.length}</span></div>` + backups.map(c => selRow(c, r.id)).join('') : '')
+        : `<div class="role-empty">No one shortlisted yet. Add someone below, or shortlist actors from the General Call.</div>`;
+      const addable = cands.filter(c => !c.passed && !(c.assignments && r.id in c.assignments && onSelects(c.assignments[r.id])));
+      return `<div class="rc rc--open" data-id="${r.id}">
+          ${head}
+          <div class="rc__bar">
+            <span class="rc__meta">${all.length} in contention${nSel ? ` · ${nSel} select` : ''}${backups.length ? ` · ${backups.length} backup` : ''}</span>
+            <select class="rc__add" onchange="assignFromGeneral(this.value,'${r.id}')"><option value="">+ Add someone…</option>${addable.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
+            ${nSel ? `<a class="role-present" onclick="presentRole('${r.id}')">Present to client →</a>` : ''}
+            <button class="role-del rc__x" title="Delete this role" onclick="deleteRole('${r.id}')">✕</button>
+          </div>
+          <div class="rc__body">${rows}</div>
+        </div>`;
+    }
+    function toggleRoleCard(id) { openRoleId = openRoleId === id ? null : id; render(); }
+    let rcDragId = null, rcOver = null;
+    function rcDragStart(e, id) { rcDragId = id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); setTimeout(() => e.target.classList && e.target.classList.add('dragging'), 0); }
+    function rcClear() { document.querySelectorAll('.rc.drop-before,.rc.drop-after').forEach(n => n.classList.remove('drop-before', 'drop-after')); }
+    function rcDragOver(e, id) {
+      if (!rcDragId || rcDragId === id) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+      const el = e.currentTarget, b = el.getBoundingClientRect();
+      const stacked = getComputedStyle(document.getElementById('rc-grid')).gridTemplateColumns.split(' ').length === 1;
+      const after = stacked ? (e.clientY > b.top + b.height / 2) : (e.clientX > b.left + b.width / 2);
+      rcClear(); el.classList.add(after ? 'drop-after' : 'drop-before'); rcOver = { id, after };
+    }
+    function rcDragLeave(e) { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('drop-before', 'drop-after'); }
+    function rcDragEnd() { rcDragId = null; rcOver = null; rcClear(); document.querySelectorAll('.rc.dragging').forEach(n => n.classList.remove('dragging')); }
+    async function rcDrop(e, id) {
+      e.preventDefault();
+      const from = rcDragId, over = rcOver; rcDragEnd();
+      if (!from || from === id || !over) return;
+      const before = roles.map(r => r.id);
+      const order = before.filter(x => x !== from);
+      let at = order.indexOf(id); if (over.after) at++;
+      order.splice(at, 0, from);
+      if (order.join() === before.join()) return;
+      const byRole = Object.fromEntries(roles.map(r => [r.id, r]));
+      const old = roles.map(r => r.ord);
+      order.forEach((rid, i) => { byRole[rid].ord = i; });
+      roles = order.map(rid => byRole[rid]);
+      render();
+      try {
+        await Promise.all(roles.map(r => api.send('PUT', `/api/casting/roles/${r.id}`, { ord: r.ord })));
+      } catch (err) {
+        if (err.message === 'auth') return;
+        toast('Could not save the new order.', true); await loadBoard();
+      }
+    }
+    function roleSection(r) {
+      const { all, primaries, backups } = roleContenders(r);
+      const collapsed = collapsedRoles.has(r.id);
+      const nSel = all.filter(c => ['select','booked'].includes(c.assignments[r.id])).length;
+      const rows = all.length
+        ? (primaries.map(c => selRow(c, r.id)).join('')
+           + (backups.length
+              ? `<div class="role-subhead">Backups <span class="role-subhead__n">${backups.length}</span></div>` + backups.map(c => selRow(c, r.id)).join('')
+              : ''))
+        : `<div class="role-empty">No one shortlisted yet — shortlist actors from the General Call.</div>`;
+      return `<div class="role-sec ${collapsed?'collapsed':''}">
+        <div class="role-head" onclick="toggleRole('${r.id}')">
+          <span class="role-head__chev">▾</span>
+          <span class="role-head__name">${esc(r.name)}</span>
+          <span class="role-head__char">${esc(r.character || '')}</span>
+          <span class="role-head__count">${all.length} in contention${nSel?` · ${nSel} select`:''}${backups.length?` · ${backups.length} backup`:''}</span>
+          ${nSel ? `<a class="role-present" onclick="event.stopPropagation();presentRole('${r.id}')">Present to client →</a>` : ''}
+          <button class="role-del" title="Delete this role" onclick="event.stopPropagation();deleteRole('${r.id}')">✕</button>
+        </div>
+        <div class="role-body">${rows}</div>
+      </div>`;
+    }
+    // Glanceable REQ / MINOR pills, shared by the Selects + Booking views.
+    function flagPills(c) {
+      const out = [];
+      if (c.requested) out.push('<span class="mini-flag mf-req" title="Requested talent">REQ</span>');
+      if (c.minor) out.push('<span class="mini-flag mf-minor" title="Minor — guardian/permit">MINOR</span>');
+      return out;
+    }
+    function selRow(c, roleId) {
+      const nt = (c.tapes || []).length;
+      const video = nt
+        ? `<span class="vchip" onclick="event.stopPropagation();openVideo('${c.id}')"><span class="vchip__play">▶</span>${nt > 1 ? nt + ' tapes' : 'Tape'}</span>`
+        : `<span class="vchip vchip--none">No tape</span>`;
+      return `<div class="sel-row" onclick="openDrawer('${c.id}')">
+        <img class="sel-thumb" src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy" style="${esc(framingPosStyle(c))}" onclick="event.stopPropagation();openReview('${c.id}')">
+        <div class="sel-main">
+          <div class="sel-name">${esc(c.name)} ${flagPills(c).join('')}</div>
+          <div class="sel-sub">${esc(c.agency || '')} ${video}</div>
+        </div>
+        <div class="sel-status">${statusBadge(c.assignments[roleId])}</div>
+      </div>`;
+    }
+    // Shortlisted but role-less. The role is often picked late, so these people
+    // used to be invisible: Selects is organised by role, and a General Call
+    // shortlist sets a role-independent flag with no role to file it under.
+    function generalCallSection() {
+      const waiting = cands.filter(c =>
+        c.generalShortlist && !c.passed &&
+        !Object.values(c.assignments || {}).some(onSelects));
+      if (!waiting.length) return '';
+      const rows = waiting.map(c => `<div class="sel-row" onclick="openDrawer('${c.id}')">
+        <img class="sel-thumb" src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy"
+             style="${esc(framingPosStyle(c))}"
+             onclick="event.stopPropagation();openReview('${c.id}')">
+        <div class="sel-main">
+          <div class="sel-name">${esc(c.name)} ${flagPills(c).join('')}</div>
+          <div class="sel-sub">${esc(c.agency || '')} ${(c.tapes || []).length
+            ? `<span class="vchip" onclick="event.stopPropagation();openVideo('${c.id}')"><span class="vchip__play">▶</span>${c.tapes.length > 1 ? c.tapes.length + ' tapes' : 'Tape'}</span>`
+            : '<span class="vchip vchip--none">No tape</span>'}</div>
+        </div>
+        <div class="sel-status">
+          <select class="gc-role" onclick="event.stopPropagation()"
+                  onchange="assignFromGeneral('${c.id}', this.value)">
+            <option value="">Pick a role…</option>
+            ${roles.map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('')}
+          </select>
+        </div>
+      </div>`).join('');
+      return `<div class="role-sec">
+        <div class="role-head" onclick="toggleRole('__general__')">
+          <span class="role-head__chev">▾</span>
+          <span class="role-head__name">General Call</span>
+          <span class="role-head__char">shortlisted, role not picked yet</span>
+          <span class="role-head__count">${waiting.length} waiting</span>
+        </div>
+        <div class="role-body">${rows}</div>
+      </div>`;
+    }
+
+    async function assignFromGeneral(candId, roleId) {
+      if (!roleId) return;
+      try {
+        const res = await api.send('PUT', '/api/casting/assignments',
+          { candidateId: candId, roleId, status: 'shortlist' });
+        const c = byId(candId);
+        if (c) { c.assignments[roleId] = (res && res.status) || 'shortlist'; }
+        render();
+      } catch (e) {
+        if (e.message !== 'auth') alert('Could not assign that role.');
+      }
+    }
+
+    function toggleRole(id) {
+      if (collapsedRoles.has(id)) collapsedRoles.delete(id); else collapsedRoles.add(id);
+      render();
+    }
+    // ── ROLE BENCH: a roles-bar pill opens that role's shortlisted as a face wall.
+    // Tapping a face opens the review scoped to THIS role, so arrows scan only
+    // this role's contenders; Esc drops you back onto the bench.
+    function openRoleBench(roleId) {
+      const r = roleById(roleId); if (!r) return;
+      const { primaries, backups } = roleContenders(r);
+      const tile = c => `
+        <button class="rb-tile" onclick="openReview('${c.id}','${r.id}')">
+          <img class="rb-photo" src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy" style="${esc(framingPosStyle(c))}">
+          <span class="rb-name">${esc(c.name)} ${flagPills(c).join('')}</span>
+          ${statusBadge(c.assignments[r.id])}
+        </button>`;
+      const body = (primaries.length || backups.length)
+        ? primaries.map(tile).join('')
+          + (backups.length ? `<div class="rb-sub">Backups</div>` + backups.map(tile).join('') : '')
+        : `<div class="cp-empty">No one shortlisted for ${esc(r.name)} yet — shortlist actors from the General Call.</div>`;
+      document.getElementById('rb-modal').innerHTML = `
+        <div class="cp-head">
+          <span class="cp-title">${esc(r.name)}${r.character ? ` <span class="cp-char">${esc(r.character)}</span>` : ''}</span>
+          <span class="cp-char">${primaries.length + backups.length} shortlisted</span>
+          <button class="cp-close" onclick="closeRoleBench()">&times;</button>
+        </div>
+        <div class="rb-grid">${body}</div>`;
+      document.getElementById('rb-back').classList.remove('hidden');
+    }
+    function closeRoleBench(e) {
+      if (e && e.target !== document.getElementById('rb-back')) return;
+      document.getElementById('rb-back').classList.add('hidden');
+    }
+    // ── Add a candidate by hand ───────────────────────────────────────────────
+    // POST /candidates has always existed; nothing in the UI called it, so people
+    // could only arrive via an import script.
+    function openAddCandidate(roleId) {
+      const sel = document.getElementById('ac-role');
+      sel.innerHTML = '<option value="">General Call — no role yet</option>' +
+        roles.map(r => `<option value="${r.id}"${r.id === roleId ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
+      document.getElementById('ac-form').reset();
+      if (roleId) sel.value = roleId;
+      document.getElementById('ac-msg').textContent = '';
+      document.getElementById('ac-back').classList.remove('hidden');
+      setTimeout(() => document.getElementById('ac-name').focus(), 30);
+    }
+
+    function closeAddCandidate(event) {
+      if (event && event.target !== event.currentTarget && event.type === 'click') return;
+      document.getElementById('ac-back').classList.add('hidden');
+    }
+
+    async function submitAddCandidate(event) {
+      event.preventDefault();
+      const v = id => document.getElementById(id).value.trim();
+      const name = v('ac-name');
+      if (!name) return false;
+      const btn = document.getElementById('ac-go');
+      const msg = document.getElementById('ac-msg');
+      btn.disabled = true; msg.textContent = 'Adding…';
+      try {
+        const cand = await api.send('POST', '/api/casting/candidates', {
+          job: JOB, name, agency: v('ac-agency'), agent: v('ac-agent'),
+          email: v('ac-email'), phone: v('ac-phone'),
+          union: v('ac-union'), pronouns: v('ac-pronouns'), note: v('ac-note'),
+        });
+        const roleId = document.getElementById('ac-role').value;
+        if (roleId) {
+          await api.send('PUT', '/api/casting/assignments', { candidateId: cand.id, roleId });
+        }
+        await loadBoard();
+        closeAddCandidate();
+        toast(`${name} added.`);
+      } catch (e) {
+        if (e.message === 'auth') return false;
+        msg.textContent = 'Could not add them — ' + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+      return false;
+    }
+
+    // Real deletes, for mistakes rather than casting decisions — a person who
+    // simply didn't make it should be Passed, which keeps the record.
+    async function deleteCandidate(id) {
+      const c = byId(id); if (!c) return;
+      const n = (c.tapes || []).length;
+      if (!confirm(`Delete ${c.name} permanently?` +
+        (n ? `\n\nTheir ${n} tape${n > 1 ? 's' : ''} and headshot go too.` : '') +
+        `\n\nIf they just didn't make it, use Pass instead — that keeps the record.`)) return;
+      try {
+        await api.send('DELETE', `/api/casting/candidates/${id}`);
+        closeDrawer();
+        await loadBoard();
+        toast(`${c.name} deleted.`);
+      } catch (e) {
+        if (e.message !== 'auth') alert('Could not delete them.');
+      }
+    }
+
+    async function deleteRole(id) {
+      const r = roleById(id); if (!r) return;
+      const n = cands.filter(c => c.assignments && id in c.assignments).length;
+      if (!confirm(`Delete the role "${r.name}"?` +
+        (n ? `\n\n${n} ${n > 1 ? 'people are' : 'person is'} up for it — they stay on the board, they just lose this role.` : ''))) return;
+      try {
+        await api.send('DELETE', `/api/casting/roles/${id}`);
+        await loadBoard();
+        toast(`Role "${r.name}" deleted.`);
+      } catch (e) {
+        if (e.message !== 'auth') alert('Could not delete that role.');
+      }
+    }
+
+    async function deleteBoard() {
+      const typed = prompt(`Delete the whole ${JOB} board?\n\nEveryone on it, their tapes and headshots, roles, combinations and client pages all go, and it cannot be undone.\n\nType ${JOB} to confirm:`);
+      if (!typed) return;
+      try {
+        const r = await api.send('DELETE', `/api/casting/projects/${encodeURIComponent(JOB)}`, { confirm: typed });
+        alert(`Deleted ${r.job}: ${r.removed.candidates} people, ${r.removed.roles} roles, ${r.removed.media} media files.`);
+        location.href = '/';
+      } catch (e) {
+        if (e.message === 'auth') return;
+        alert(e.message === 'confirm_mismatch' ? 'That did not match the board name — nothing was deleted.' : 'Could not delete the board.');
+      }
+    }
+
+    async function addRole() {
+      const name = (prompt('Role name (e.g. LEAD, BARISTA):') || '').trim();
+      if (!name) return;
+      const character = (prompt('Character description (optional, e.g. "The Writer"):') || '').trim();
+      try {
+        const r = await api.send('POST', '/api/casting/roles', { job: JOB, name, character });
+        roles.push(r);
+        render();
+      } catch (e) {
+        if (e.message === 'auth') return;
+        alert(e.message === 'role_exists' ? 'That role already exists.' : 'Could not add the role.');
+      }
+    }
+    // ── CLIENT PAGE builder: curate a page, then it's a passive /present/<token> link ──
+    let editingPageId = null;
+    const pageUrl = token => `${location.origin}/present/${token}`;
+    function openPagePreview(token) { window.open(pageUrl(token), '_blank'); }
+    async function copyPageLink(token) {
+      try { await navigator.clipboard.writeText(pageUrl(token)); toast('Client link copied.'); }
+      catch (e) { toast(pageUrl(token)); }
+    }
+    async function newPage() {
+      const name = (prompt('Name this client page (e.g. "Client Round 1", "Lead options"):') || '').trim();
+      if (!name) return;
+      try { const pg = await api.send('POST', '/api/casting/pages', { job: JOB, name }); pages.push(pg); render(); openPageEditor(pg.id); }
+      catch (e) { if (e.message === 'auth') return; alert('Could not create the page.'); }
+    }
+    async function deletePage(id) {
+      const pg = pageById(id); if (!pg) return;
+      if (!confirm(`Delete client page "${pg.name}"? The share link stops working.`)) return;
+      try { await api.send('DELETE', '/api/casting/pages/' + id); pages = pages.filter(p => p.id !== id); render(); }
+      catch (e) { if (e.message === 'auth') return; alert('Could not delete.'); }
+    }
+    function bumpPageCount(id, d) { const pg = pageById(id); if (pg) pg.items = Math.max(0, (pg.items || 0) + d); }
+
+    async function openPageEditor(id) {
+      try {
+        const detail = await api.get('/api/casting/pages/' + id);
+        editingPageId = id;
+        document.getElementById('page-editor').innerHTML = pageEditorHtml(detail);
+        document.getElementById('page-editor-back').classList.remove('hidden');
+      } catch (e) { if (e.message === 'auth') return; alert('Could not open the page.'); }
+    }
+    function closePageEditor(e) {
+      if (e && e.target !== document.getElementById('page-editor-back')) return;
+      document.getElementById('page-editor-back').classList.add('hidden');
+      editingPageId = null;
+    }
+    const refreshPageEditor = () => editingPageId && openPageEditor(editingPageId);
+
+    function pageEditorHtml(pg) {
+      // Per-actor take checklist — tick which takes the client sees (all on by default).
+      const takeChecklist = (itemId, c, shown) => {
+        const takes = c.tapes || [];
+        if (!takes.length) return `<span class="pe-notape">No tape</span>`;
+        const on = t => Array.isArray(shown) ? shown.includes(t.id) : true;
+        return `<div class="pe-takes" data-item="${itemId}" data-cand="${c.id}">${takes.map(t =>
+          `<label class="pe-takechip${on(t) ? ' on' : ''}"><input type="checkbox" value="${t.id}" ${on(t) ? 'checked' : ''} onchange="toggleTake('${itemId}','${c.id}')"><span>${esc(t.label || 'Take')}</span></label>`).join('')}</div>`;
+      };
+      const itemHtml = (pg.items || []).map(it => {
+        const shown = it.shownTakes || {};
+        const rm = `<button class="pe-rm" title="Remove" onclick="removePageItem('${it.id}')">✕</button>`;
+        if (it.kind === 'combo') {
+          const cb = comboById(it.refId);
+          if (!cb) return `<div class="pe-item"><span class="pe-thumb pe-thumb--combo">▣</span><div class="pe-item__main"><div class="pe-item__name">(combo removed)</div></div>${rm}</div>`;
+          const members = (cb.members || []).map(m => {
+            const c = byId(m.candidateId); if (!c) return '';
+            const r = m.roleId ? roleById(m.roleId) : null;
+            return `<div class="pe-cmember">
+              <div class="pe-cmember__top"><img class="pe-cthumb" src="${esc(photoUrl(c))}" alt=""><span class="pe-cmember__role">${r ? esc(r.name) : '—'}</span><span class="pe-cmember__name">${esc(c.name)}</span></div>
+              <div class="pe-cmember__takes">${takeChecklist(it.id, c, shown[c.id])}</div></div>`;
+          }).join('');
+          return `<div class="pe-item pe-item--combo">
+            <div class="pe-combo__head"><span class="pe-thumb pe-thumb--combo">▣</span><div class="pe-item__main"><div class="pe-item__name">${esc(cb.name)}</div><div class="pe-item__role">Combo · tick the takes each member shows</div></div>${rm}</div>
+            <div class="pe-cmembers">${members}</div></div>`;
+        }
+        const c = byId(it.refId), r = it.roleId ? roleById(it.roleId) : null;
+        return `<div class="pe-item pe-item--combo">
+          <div class="pe-combo__head"><img class="pe-thumb" src="${esc(c ? photoUrl(c) : '')}" alt=""><div class="pe-item__main"><div class="pe-item__name">${c ? esc(c.name) : '(removed)'}</div><div class="pe-item__role">${r ? esc(r.name) : ''}</div></div>${rm}</div>
+          ${c ? `<div class="pe-cmembers"><div class="pe-cmember__takes pe-indiv__takes">${takeChecklist(it.id, c, shown[it.refId])}</div></div>` : ''}</div>`;
+      }).join('');
+
+      const onCand = new Set((pg.items || []).filter(i => i.kind !== 'combo').map(i => i.refId + '|' + (i.roleId || '')));
+      const onCombo = new Set((pg.items || []).filter(i => i.kind === 'combo').map(i => i.refId));
+      const roleAdders = roles.map(r => {
+        const pool = cands.filter(c => c.assignments && r.id in c.assignments && onSelects(c.assignments[r.id]) && !onCand.has(c.id + '|' + r.id));
+        if (!pool.length) return '';
+        return `<div class="pe-addrole"><div class="pe-addrole__label">${esc(r.name)}</div><div class="pe-chips">${
+          pool.map(c => `<button class="pe-chip" onclick="addPageActor('${c.id}','${r.id}')"><img src="${esc(photoUrl(c))}" alt="">${esc(c.name)}</button>`).join('')}</div></div>`;
+      }).filter(Boolean).join('');
+      const comboPool = combos.filter(cb => !onCombo.has(cb.id));
+      const comboAdder = comboPool.length
+        ? `<div class="pe-addrole"><div class="pe-addrole__label">Combinations</div><div class="pe-chips">${comboPool.map(cb => `<button class="pe-chip pe-chip--combo" onclick="addPageCombo('${cb.id}')">▣ ${esc(cb.name)}</button>`).join('')}</div></div>`
+        : '';
+      const adders = (roleAdders || comboAdder) ? roleAdders + comboAdder : `<div class="pe-chip__none">Everyone shortlisted is already on this page.</div>`;
+
+      return `
+        <div class="pe-head">
+          <input class="pe-name" value="${esc(pg.name)}" onchange="renamePage('${pg.id}',this.value)">
+          <button class="pe-close" onclick="closePageEditor()">&times;</button>
+        </div>
+        <div class="pe-body">
+          <div class="pe-link">
+            <input readonly value="${esc(pageUrl(pg.token))}" onclick="this.select()">
+            <button class="pe-linkbtn" onclick="copyPageLink('${pg.token}')">Copy</button>
+            <button class="pe-linkbtn pe-linkbtn--ghost" onclick="openPagePreview('${pg.token}')">Open ↗</button>
+          </div>
+          <textarea class="pe-intro" placeholder="Optional note shown atop the client page…" onchange="setPageIntro('${pg.id}',this.value)">${esc(pg.intro || '')}</textarea>
+          <div class="pe-seclabel">On this page — in order</div>
+          <div class="pe-items">${itemHtml || '<div class="pe-empty">Nothing yet — add actors or a combo below.</div>'}</div>
+          <div class="pe-add"><div class="pe-seclabel">Add to page</div>${adders}</div>
+        </div>`;
+    }
+
+    async function renamePage(id, name) {
+      const pg = pageById(id); name = (name || '').trim();
+      if (!pg || !name || name === pg.name) return;
+      try { const r = await api.send('PUT', '/api/casting/pages/' + id, { name }); pg.name = r.name; render(); }
+      catch (e) { if (e.message === 'auth') return; }
+    }
+    async function setPageIntro(id, intro) {
+      try { await api.send('PUT', '/api/casting/pages/' + id, { intro: (intro || '').trim() }); }
+      catch (e) { if (e.message === 'auth') return; }
+    }
+    async function addPageActor(candId, roleId) {
+      if (!editingPageId) return;
+      try { await api.send('POST', `/api/casting/pages/${editingPageId}/items`, { kind: 'individual', refId: candId, roleId }); bumpPageCount(editingPageId, 1); refreshPageEditor(); render(); }
+      catch (e) { if (e.message === 'auth') return; toast('Could not add.', true); }
+    }
+    async function addPageCombo(comboId) {
+      if (!editingPageId) return;
+      try { await api.send('POST', `/api/casting/pages/${editingPageId}/items`, { kind: 'combo', refId: comboId }); bumpPageCount(editingPageId, 1); refreshPageEditor(); render(); }
+      catch (e) { if (e.message === 'auth') return; toast('Could not add.', true); }
+    }
+    async function removePageItem(itemId) {
+      if (!editingPageId) return;
+      try { await api.send('DELETE', `/api/casting/pages/${editingPageId}/items/${itemId}`); bumpPageCount(editingPageId, -1); refreshPageEditor(); render(); }
+      catch (e) { if (e.message === 'auth') return; toast('Could not remove.', true); }
+    }
+    // Toggle a take for an actor: gather every ticked take in that actor's checklist
+    // and store it as the exact set the client sees.
+    async function toggleTake(itemId, candId) {
+      if (!editingPageId) return;
+      const box = document.querySelector(`.pe-takes[data-item="${itemId}"][data-cand="${candId}"]`);
+      if (!box) return;
+      const takeIds = [...box.querySelectorAll('input:checked')].map(i => i.value);
+      box.querySelectorAll('.pe-takechip').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
+      try { await api.send('PUT', `/api/casting/pages/${editingPageId}/items/${itemId}`, { takeSet: { candidateId: candId, takeIds } }); }
+      catch (e) { if (e.message === 'auth') return; toast('Could not update takes.', true); }
+    }
+
+    // "Present to client →" (role) — spin up a page seeded with the role's primary
+    // selects, then open the editor to curate/send.
+    async function presentRole(id) {
+      const r = roleById(id); if (!r) return;
+      const primaries = cands.filter(c => c.assignments && id in c.assignments && onSelects(c.assignments[id]) && pipeFor(c, id).rank !== 'backup');
+      try {
+        const pg = await api.send('POST', '/api/casting/pages', { job: JOB, name: `${r.name} — client` });
+        for (const c of primaries) await api.send('POST', `/api/casting/pages/${pg.id}/items`, { kind: 'individual', refId: c.id, roleId: id });
+        pg.items = primaries.length; pages.push(pg); render(); openPageEditor(pg.id);
+      } catch (e) { if (e.message === 'auth') return; alert('Could not start the page.'); }
+    }
+
+    // ── pipeline: three axes per (candidate × role) — see src/pipeline.js ──
+    // progress (five timestamped, independently-tickable milestones), rank, disposition.
+    const MS_META = [
+      { key: 'shortlist', short: 'Shortlist', label: 'Shortlist',       tier: '' },
+      { key: 'recco',     short: 'Recco',     label: 'Recco',           tier: '' },
+      { key: 'approved',  short: 'Client',    label: 'Client-approved', tier: '' },
+      { key: 'booked',    short: 'Booked',    label: 'Booked',          tier: 't-book' },
+      { key: 'confirmed', short: 'Confirmed', label: 'Confirmed',       tier: 't-confirm' },
+    ];
+    const MS_KEYS = MS_META.map(m => m.key);
+    // A later milestone ticked while an earlier one is empty = an audit gap.
+    function gapsOf(ms) {
+      const out = []; let later = false;
+      for (let i = MS_KEYS.length - 1; i >= 0; i--) {
+        if (ms[MS_KEYS[i]]) later = true; else if (later) out.push(MS_KEYS[i]);
+      }
+      return out.reverse();
+    }
+    function fmtDate(s) {
+      if (!s) return '';
+      const d = new Date(String(s).replace(' ', 'T') + 'Z');
+      return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    }
+    const drawerHidden = () => document.getElementById('dr-back').classList.contains('hidden');
+    function pipeFor(c, roleId) {
+      return (c.pipeline && c.pipeline[roleId]) ||
+        { ms: {}, rank: 'primary', disposition: '', status: (c.assignments && c.assignments[roleId]) || 'submitted', gaps: [] };
+    }
+    function ensurePipe(c, roleId) {
+      c.pipeline = c.pipeline || {};
+      if (!c.pipeline[roleId]) c.pipeline[roleId] = { ms: {}, rank: 'primary', disposition: '', status: 'submitted', gaps: [] };
+      return c.pipeline[roleId];
+    }
+
+    // The progress strip + rank/disposition for one assigned role, in the drawer.
+    function roleBlockHtml(c, r) {
+      const p = pipeFor(c, r.id), ms = p.ms || {};
+      const gaps = new Set(p.gaps && p.gaps.length ? p.gaps : gapsOf(ms));
+      const nodes = MS_META.map((m) => {
+        const on = !!ms[m.key], gap = gaps.has(m.key);
+        const cls = ['pnode', on ? 'on' : '', gap ? 'gap' : '', m.tier].filter(Boolean).join(' ');
+        const glyph = gap ? '!' : on ? '✓' : '';
+        const t = on ? fmtDate(ms[m.key]) : gap ? 'skipped' : '';
+        return `<button class="${cls}" onclick="tickMs('${c.id}','${r.id}','${m.key}',${!on})" title="${esc(m.label)}"><span class="prail"></span><span class="pdot">${glyph}</span><span class="plabel">${m.short}</span><span class="ptime">${t}</span></button>`;
+      }).join('');
+      const rank = p.rank || 'primary', disp = p.disposition || '';
+      const rankSeg = `<div class="pseg">
+        <button class="${rank==='primary'?'on':''}" onclick="setRankAxis('${c.id}','${r.id}','primary')">Primary</button>
+        <button class="${rank==='backup'?'on':''}" onclick="setRankAxis('${c.id}','${r.id}','backup')">Backup</button></div>`;
+      const dispRow = `<div class="pchips">
+        <button class="pchip ${disp==='pass'?'on':''}" onclick="setDispAxis('${c.id}','${r.id}','pass')">Pass</button>
+        <button class="pchip ${disp==='unavailable'?'on':''}" onclick="setDispAxis('${c.id}','${r.id}','unavailable')">Unavail</button></div>`;
+      const g = [...gaps];
+      const flag = g.length
+        ? `<div class="pflag">⚠ ${g.map(k => MS_META.find(m => m.key === k).label).join(', ')} skipped — committed past the client sign-off</div>`
+        : disp === 'unavailable' ? `<div class="pflag pflag--red">⚑ Unavailable — promote an approved backup for this role</div>` : '';
+      return `<div class="pblock">
+        <div class="pblock__head">
+          <button class="role-toggle on" onclick="toggleAssign('${c.id}','${r.id}')" title="Remove from this role">
+            <span class="role-toggle__box">✓</span><span><b>${esc(r.name)}</b> · ${esc(r.character||'')}</span>
+          </button>
+        </div>
+        <div class="pstrip">${nodes}</div>
+        <div class="paxes">${rankSeg}${dispRow}</div>
+        ${flag}
+      </div>`;
+    }
+
+    // Tick/untick one milestone. Booked/Confirmed write the Job Log (Confirmed →
+    // call sheet), so they confirm on the way ON.
+    async function tickMs(id, roleId, key, on) {
+      const c = byId(id); if (!c) return;
+      if (on && (key === 'booked' || key === 'confirmed')) {
+        const r = roleById(roleId);
+        const verb = key === 'confirmed' ? 'Confirm' : 'Book';
+        const note = key === 'confirmed' ? 'adds them to the call sheet (Job Log → Confirmed)' : 'writes a pending Talent row to the HoldCrew Job Log';
+        if (!confirm(`${verb} ${c.name}${r ? ' as ' + r.name : ''}?\n\nThis ${note}.`)) return;
+      }
+      try {
+        const res = await api.send('PUT', '/api/casting/assignments/milestone', { candidateId: id, roleId, milestone: key, on });
+        const p = ensurePipe(c, roleId);
+        p.ms[key] = on ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null;
+        p.status = res.status; p.gaps = gapsOf(p.ms);
+        c.assignments = c.assignments || {}; c.assignments[roleId] = res.status;
+        if (!drawerHidden()) openDrawer(id);
+        render();
+        if (on && (key === 'booked' || key === 'confirmed')) {
+          if (res.promoted) toast(`${key === 'confirmed' ? 'Confirmed' : 'Booked'} — Job Log updated.`);
+          else toast(`Saved here, but the Job Log write failed${res.error ? ' (' + res.error + ')' : ''}. Retry.`, true);
+        }
+      } catch (e) { if (e.message === 'auth') return; toast('Could not update the milestone.', true); }
+    }
+    async function setRankAxis(id, roleId, rank) {
+      const c = byId(id); if (!c) return;
+      try {
+        const res = await api.send('PUT', '/api/casting/assignments/rank', { candidateId: id, roleId, rank });
+        const p = ensurePipe(c, roleId); p.rank = res.rank; p.status = res.status;
+        c.assignments = c.assignments || {}; c.assignments[roleId] = res.status;
+        if (!drawerHidden()) openDrawer(id); render();
+      } catch (e) { if (e.message === 'auth') return; toast('Could not set rank.', true); }
+    }
+    async function setDispAxis(id, roleId, disp) {
+      const c = byId(id); if (!c) return;
+      const next = pipeFor(c, roleId).disposition === disp ? '' : disp;   // tap again to clear
+      try {
+        const res = await api.send('PUT', '/api/casting/assignments/disposition', { candidateId: id, roleId, disposition: next });
+        const p = ensurePipe(c, roleId); p.disposition = res.disposition; p.status = res.status;
+        c.assignments = c.assignments || {}; c.assignments[roleId] = res.status;
+        if (!drawerHidden()) openDrawer(id); render();
+      } catch (e) { if (e.message === 'auth') return; toast('Could not set disposition.', true); }
+    }
+
+    // ── BOOKING: the whole pipeline at a glance, with the gap flags ──
+    function bookingView() {
+      if (!roles.length) return `<div class="cast-empty"><p>Add roles and shortlist actors to see the booking pipeline.</p></div>`;
+      let totalGaps = 0;
+      const secs = roles.map(r => {
+        const members = cands
+          .filter(c => c.assignments && r.id in c.assignments && onSelects(c.assignments[r.id]))
+          .sort((a, b) => (STATUS[a.assignments[r.id]].order - STATUS[b.assignments[r.id]].order) || a.name.localeCompare(b.name));
+        if (!members.length) return '';
+        const rows = members.map(c => {
+          const p = pipeFor(c, r.id), ms = p.ms || {};
+          const gaps = new Set(p.gaps && p.gaps.length ? p.gaps : gapsOf(ms));
+          if (gaps.size) totalGaps++;
+          const mini = MS_META.map((m, i) => {
+            const on = !!ms[m.key], gap = gaps.has(m.key);
+            const t = m.tier === 't-book' ? 'b' : m.tier === 't-confirm' ? 'c' : '';
+            return (i ? `<span class="mbar ${on?'on':''}"></span>` : '') + `<i class="${on?'on '+t:''}${gap?' gap':''}"></i>`;
+          }).join('');
+          const badges = [];
+          if (gaps.size) badges.push(`<span class="bk-badge b-gap">⚠ ${MS_META.find(m => m.key === [...gaps][0]).short} skipped</span>`);
+          if (p.disposition === 'unavailable') badges.push('<span class="bk-badge b-unavail">Unavailable</span>');
+          else if (p.disposition === 'pass') badges.push('<span class="bk-badge b-pass">Pass</span>');
+          // status already reads "Backup" for a non-committed backup; only tag the
+          // ones a commitment (Booked/Confirmed) would otherwise hide.
+          else if (p.rank === 'backup' && c.assignments[r.id] !== 'backup') badges.push('<span class="bk-badge b-backup">Backup</span>');
+          badges.unshift(...flagPills(c));
+          badges.push(statusBadge(c.assignments[r.id]));
+          return `<div class="bk-row ${p.disposition==='pass'?'passed':''}" onclick="openDrawer('${c.id}')">
+            <img class="bk-thumb" src="${esc(photoUrl(c))}" alt="" loading="lazy" style="${esc(framingPosStyle(c))}" onclick="event.stopPropagation();openReview('${c.id}')">
+            <div class="bk-who"><div class="bk-name">${esc(c.name)}</div><div class="bk-role">${esc(r.name)}</div></div>
+            <div class="bk-mini">${mini}</div>
+            <div class="bk-end">${badges.join('')}</div>
+          </div>`;
+        }).join('');
+        return `<div class="bk-sec"><div class="bk-sec__head"><span class="bk-sec__name">${esc(r.name)}</span><span class="bk-sec__char">${esc(r.character||'')}</span></div>${rows}</div>`;
+      }).join('');
+      const banner = totalGaps
+        ? `<div class="bk-banner warn">⚠ ${totalGaps} with an audit gap — committed past a missing earlier sign-off</div>`
+        : `<div class="bk-banner ok">✓ No audit gaps — every commitment has its earlier stages ticked</div>`;
+      return banner + (secs || `<div class="cast-empty"><p>No one shortlisted yet — shortlist actors from the General Call.</p></div>`);
+    }
+
+    // ── candidate drawer (shared by both tabs) ──
+    let repositionId = null; // candidate currently in headshot-reframe mode (drawer only)
+    function openDrawer(id) {
+      const c = byId(id);
+      if (!c) return;
+      document.getElementById('drawer').innerHTML = drawerHtml(c);
+      document.getElementById('dr-back').classList.remove('hidden');
+    }
+    function closeDrawer(e) {
+      if (e && e.target !== document.getElementById('dr-back')) return;
+      document.getElementById('dr-back').classList.add('hidden');
+      repositionId = null;
+      // Came here from a combo review? Reopen it (refreshed with the change).
+      if (comboReviewReturn) { const id = comboReviewReturn; comboReviewReturn = null; openComboReview(id); }
+    }
+    function toggleReposition(candId) {
+      repositionId = (repositionId === candId) ? null : candId;
+      openDrawer(candId);
+    }
+    function drawerHtml(c) {
+      const nt = (c.tapes || []).length;
+      const video = nt
+        ? `<span class="vchip" onclick="openVideo('${c.id}')"><span class="vchip__play">▶</span>${nt > 1 ? nt + ' casting tapes' : 'Casting tape'}</span>`
+        : `<span class="vchip vchip--none">No tape submitted</span>`;
+      const asg = c.assignments || {};
+      const assignedRoles = roles.filter(r => r.id in asg);
+      const unassignedRoles = roles.filter(r => !(r.id in asg));
+      const roleRows = !roles.length
+        ? `<div class="role-empty">No roles defined yet — add one on the Selects tab.</div>`
+        : (assignedRoles.map(r => roleBlockHtml(c, r)).join('')
+           + (unassignedRoles.length
+              ? `<div class="add-roles">${unassignedRoles.map(r => `<button class="add-role-chip" onclick="toggleAssign('${c.id}','${r.id}')">+ ${esc(r.name)}</button>`).join('')}</div>`
+              : ''));
+
+      const av = c.avail || {};
+      const availHtml = ['travel','fitting','shoot'].map(k => {
+        const v = av[k]; if (!v) return '';
+        return `<span class="avail-tag ${v==='partial'?'partial':''}">${k[0].toUpperCase()+k.slice(1)}${v==='partial'?' (partial)':''}</span>`;
+      }).filter(Boolean).join('');
+
+      const roleOpts = sel => roles.map(r => `<option value="${r.id}"${sel === r.id ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
+      const tapeMgmt = (c.tapes || []).map((tp, i) => {
+        const others = (tp.subjects || []).filter(s => s.id !== c.id);
+        const alsoChips = others.map(s => `<span class="tp-subj">${esc(s.name)}${s.number ? ` <span class="tp-subj__n">#${esc(s.number)}</span>` : ''}<button class="tp-subj__x" title="Remove from tape" onclick="removeTapeSubject('${tp.id}','${c.id}','${s.id}')">✕</button></span>`).join('');
+        const addable = cands.filter(o => o.id !== c.id && !(tp.subjects || []).some(s => s.id === o.id));
+        const addSel = addable.length
+          ? `<select class="tp-addsubj" onchange="addTapeSubject('${tp.id}','${c.id}',this)"><option value="">+ also featuring…</option>${addable.map(o => `<option value="${o.id}">${esc(o.name)}${o.number ? ` (#${esc(o.number)})` : ''}</option>`).join('')}</select>`
+          : '';
+        return `<div class="tp-item">
+          <div class="tp-row">
+            <button class="tp-play" onclick="openVideo('${c.id}',${i})" title="Play">▶</button>
+            <span class="tp-label">${esc(tp.label || ('Take ' + (i + 1)))}</span>
+            <select class="tp-role" onchange="setTapeRole('${tp.id}','${c.id}',this.value)" title="Which role was this the read for?">
+              <option value="">— read for —</option>${roleOpts(tp.roleId)}
+            </select>
+            <button class="tp-del" title="Remove tape" onclick="deleteTape('${tp.id}','${c.id}')">✕</button>
+          </div>
+          <div class="tp-also">${alsoChips}${addSel}</div>
+        </div>`;
+      }).join('');
+
+      const flagRow = `<div class="dr-flags">
+        <button class="dr-flag ${c.requested ? 'on' : ''}" onclick="setBool('${c.id}','requested',${c.requested ? 'false' : 'true'})" title="Talent specifically requested by client/agency">${c.requested ? '✓ ' : ''}Requested</button>
+        <button class="dr-flag ${c.minor ? 'on dr-flag--minor' : ''}" onclick="setBool('${c.id}','minor',${c.minor ? 'false' : 'true'})" title="Minor — permits, guardian, chaperone">${c.minor ? '✓ ' : ''}Minor</button>
+      </div>`;
+
+      return `
+        <div class="dr-top">
+          ${repositionId === c.id
+            ? `<div class="dr-photo-wrap is-repositioning">
+                 <img id="dr-photo-img" class="dr-photo" src="${esc(photoUrl(c))}" alt="${esc(c.name)}" style="${esc(framingStyle(c))}" onpointerdown="startReposition(event,'${c.id}')">
+                 <div class="dr-zoom-wrap" onclick="event.stopPropagation()">
+                   <span>🔍</span>
+                   <input class="dr-zoom" type="range" min="1" max="3" step="0.05" value="${c.headshotScale || 1}" oninput="onZoomInput(event)" onchange="onZoomChange(event,'${c.id}')">
+                 </div>
+                 <button class="dr-reposition-done" onclick="event.stopPropagation();toggleReposition('${c.id}')">Done</button>
+               </div>`
+            : `<div class="dr-photo-wrap ${isPlaceholder(c)?'is-empty':''}" onclick="pickHeadshot('${c.id}')" ondragover="dzOver(event)" ondragleave="dzLeave(event)" ondrop="onPhotoDrop(event,'${c.id}')" title="Click or drop an image to set the headshot">
+                 <img class="dr-photo" src="${esc(photoUrl(c))}" alt="${esc(c.name)}" style="${esc(framingStyle(c))}">
+                 <span class="dr-photo__edit">${isPlaceholder(c)?'Add photo':'Change'}</span>
+                 ${!isPlaceholder(c) ? `<button class="dr-reposition-btn" onclick="event.stopPropagation();toggleReposition('${c.id}')" title="Adjust framing">⤢</button>` : ''}
+               </div>`}
+          <div class="dr-head">
+            <div style="display:flex;align-items:flex-start;">
+              <div style="flex:1;min-width:0;">
+                <div class="dr-name">${esc(c.name)}</div>
+                <div class="dr-pronouns">${esc(c.pronouns)||'&nbsp;'}</div>
+              </div>
+              <button class="dr-close" onclick="closeDrawer()">&times;</button>
+            </div>
+            <div class="dr-numrow">
+              <span class="dr-numlabel">No.</span>
+              <input class="dr-num" value="${esc(c.number||'')}" placeholder="—" maxlength="12" onchange="setNumber('${c.id}', this.value)">
+            </div>
+            ${flagRow}
+            ${video}
+          </div>
+        </div>
+
+        <div class="dr-sec">
+          <div class="dr-sec__label">Consider for</div>
+          ${roleRows}
+        </div>
+
+        <div class="dr-sec">
+          <div class="dr-sec__label">Casting tapes <span class="dr-sec__count">${(c.tapes||[]).length}</span></div>
+          <div class="tp-list">${tapeMgmt || '<div class="tp-empty">No tapes yet.</div>'}</div>
+          <button class="tp-upload" onclick="pickTape('${c.id}')">＋ Upload tape</button>
+        </div>
+
+        <div class="dr-sec">
+          <div class="dr-sec__label">Standing</div>
+          <div class="dr-standing">
+            <button class="dr-pass ${c.passed ? 'on' : ''}" onclick="togglePass('${c.id}');closeDrawer()">
+              ${c.passed ? '↩ Bring back in' : '✕ Pass'}</button>
+            <button class="dr-del" onclick="deleteCandidate('${c.id}')">Delete permanently</button>
+          </div>
+          <div class="dr-hint">Pass keeps them on the board, dimmed, with their tapes.
+            Delete is for duplicates and mistakes.</div>
+        </div>
+
+        <div class="dr-sec">
+          <div class="dr-sec__label">Usage &amp; fees <span class="dr-sec__note">for booking · placeholder</span></div>
+          <div class="fee-grid">
+            <label class="fee-item"><span>Session fee</span><input value="${esc(c.sessionFee||'')}" placeholder="—" onchange="setField('${c.id}','sessionFee',this.value)"></label>
+            <label class="fee-item"><span>Buyout / usage</span><input value="${esc(c.usageFee||'')}" placeholder="—" onchange="setField('${c.id}','usageFee',this.value)"></label>
+            <label class="fee-item fee-full"><span>Usage terms — term / territory / exclusivity</span><input value="${esc(c.usageTerms||'')}" placeholder="—" onchange="setField('${c.id}','usageTerms',this.value)"></label>
+          </div>
+        </div>
+
+        <div class="dr-sec">
+          <div class="dr-sec__label">Details</div>
+          <div class="detail-grid">
+            <div class="d-item"><div class="d-label">Height</div><div class="d-val">${esc(c.height)||'—'}</div></div>
+            <div class="d-item"><div class="d-label">Weight</div><div class="d-val">${esc(c.weight)||'—'}</div></div>
+            <div class="d-item"><div class="d-label">Hair</div><div class="d-val">${esc(c.hair)||'—'}</div></div>
+            <div class="d-item"><div class="d-label">Eyes</div><div class="d-val">${esc(c.eyes)||'—'}</div></div>
+            <div class="d-item"><div class="d-label">Union</div><div class="d-val">${esc(c.union)||'—'}</div></div>
+            <div class="d-item"><div class="d-label">Date of birth</div><input class="d-inp" value="${esc(c.dob||'')}" placeholder="—" onchange="setField('${c.id}','dob',this.value)"></div>
+            ${c.minor ? `<div class="d-item"><div class="d-label">Guardian</div><input class="d-inp" value="${esc(c.guardian||'')}" placeholder="name / contact" onchange="setField('${c.id}','guardian',this.value)"></div>` : ''}
+            <div class="d-item d-full"><div class="d-label">Availability</div><div class="d-val avail-tags">${availHtml||'—'}</div></div>
+            ${c.note ? `<div class="d-item d-full"><div class="d-label">Note</div><div class="dr-note">${esc(c.note)}</div></div>` : ''}
+          </div>
+        </div>
+
+        <div class="dr-sec">
+          <div class="dr-sec__label">Contact &amp; agent</div>
+          <div class="detail-grid">
+            <div class="d-item"><div class="d-label">Actor</div><div class="d-val">
+              ${c.email?`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a><br>`:''}
+              ${c.phone?`<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>`:''}</div></div>
+            <div class="d-item"><div class="d-label">Agent — ${esc(c.agency)||'—'}</div><div class="d-val">
+              ${esc(c.agent)||'—'}<br>
+              ${c.agentEmail?`<a href="mailto:${esc(c.agentEmail)}">${esc(c.agentEmail)}</a><br>`:''}
+              ${c.agentPhone?`<a href="tel:${esc(c.agentPhone)}">${esc(c.agentPhone)}</a>`:''}</div></div>
+          </div>
+        </div>`;
+    }
+
+    // role assignment mutations — persisted via the API, local state kept in sync
+    async function toggleAssign(id, roleId) {
+      const c = byId(id); if (!c) return;
+      c.assignments = c.assignments || {};
+      const on = roleId in c.assignments;
+      try {
+        if (on) { await api.send('DELETE', '/api/casting/assignments', { candidateId: id, roleId }); delete c.assignments[roleId]; }
+        else { const res = await api.send('PUT', '/api/casting/assignments', { candidateId: id, roleId }); c.assignments[roleId] = (res && res.status) || 'shortlist'; }
+        openDrawer(id);
+        render();
+      } catch (e) {
+        if (e.message === 'auth') return;
+        alert('Could not update the role assignment.');
+      }
+    }
+    // Booking a role (Booked/Confirmed milestones) + the earlier ticks now happen on
+    // the drawer's progress strip — see tickMs / setRankAxis / setDispAxis above.
+
+    // transient toast (bottom-center)
+    let toastTimer;
+    function toast(msg, warn) {
+      let el = document.getElementById('cast-toast');
+      if (!el) { el = document.createElement('div'); el.id = 'cast-toast'; document.body.appendChild(el); }
+      el.textContent = msg;
+      el.className = 'cast-toast show' + (warn ? ' warn' : '');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.className = 'cast-toast'; }, warn ? 6500 : 3500);
+    }
+
+    // Downscale/compress client-side before upload — real phone photos are
+    // several MB at 4000px+, which is what made this feel slow (both the POST
+    // and the GET that redisplays it). Headshots never need more than ~1200px
+    // on the long edge for how they're shown here. Falls back to the original
+    // file if canvas encoding fails or doesn't actually shrink it.
+    async function compressImage(file, maxDim = 900, quality = 0.85) {
+      try {
+        const bitmap = await createImageBitmap(file);
+        let { width, height } = bitmap;
+        const scale = Math.min(1, maxDim / Math.max(width, height));
+        width = Math.max(1, Math.round(width * scale));
+        height = Math.max(1, Math.round(height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width; canvas.height = height;
+        canvas.getContext('2d').drawImage(bitmap, 0, 0, width, height);
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+        return (blob && blob.size < file.size) ? blob : file;
+      } catch (e) { return file; }
+    }
+    // Load the new photo in the background before swapping it in, so the card/
+    // drawer update looks instant instead of popping in later once the browser
+    // gets around to fetching it.
+    function preloadImage(src) {
+      return new Promise((resolve) => { const img = new Image(); img.onload = img.onerror = resolve; img.src = src; });
+    }
+
+    // ── headshots: the photo IS the identifier, so real faces matter everywhere.
+    // Upload the raw image body straight to Wasabi (drawer photo or drop on a card).
+    async function uploadHeadshot(candId, file) {
+      const c = byId(candId); if (!c) return;
+      if (!file || !/^image\//.test(file.type)) { toast('Please choose an image file.', true); return; }
+      if (file.size > 20 * 1024 * 1024) { toast('Image is over 20 MB — pick a smaller one.', true); return; }
+      toast('Uploading headshot…');
+      try {
+        const upload = await compressImage(file);
+        const r = await fetch(`/api/casting/candidates/${candId}/headshot`, { method: 'POST', headers: { 'Content-Type': upload.type || 'image/jpeg' }, body: upload });
+        if (r.status === 401) { toLogin(); return; }
+        if (!r.ok) throw new Error('http_' + r.status);
+        const j = await r.json();
+        await preloadImage(`/api/casting/media?key=${encodeURIComponent(j.headshotKey)}`);
+        c.headshotKey = j.headshotKey;
+        c.headshotPos = ''; // new photo — any prior framing no longer applies (server clears it too)
+        c._hsv = Date.now();  // cache-bust the <img> after a replace
+        if (!document.getElementById('dr-back').classList.contains('hidden')) openDrawer(candId);
+        render();
+        toast('Headshot updated.');
+      } catch (e) { toast('Could not upload the headshot.', true); }
+    }
+    function pickHeadshot(candId) {
+      const inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = 'image/*';
+      inp.onchange = () => { if (inp.files && inp.files[0]) uploadHeadshot(candId, inp.files[0]); };
+      inp.click();
+    }
+    function dzOver(e) { e.preventDefault(); e.currentTarget.classList.add('dz-over'); }
+    function dzLeave(e) { e.currentTarget.classList.remove('dz-over'); }
+    function onPhotoDrop(e, candId) {
+      e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.remove('dz-over');
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) uploadHeadshot(candId, f);
+    }
+
+    // ── headshot reframing: drag the photo within its fixed 3:4 frame to fix a
+    // center-crop that cut off a forehead/chin, without re-uploading. Stores a
+    // CSS object-position ("X% Y%") per candidate.
+    let posDrag = null;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    function parsePos(posStr) {
+      const [x, y] = (posStr || '50% 50%').split(' ').map((v) => parseFloat(v));
+      return { x: isNaN(x) ? 50 : x, y: isNaN(y) ? 50 : y };
+    }
+    function startReposition(e, candId) {
+      e.preventDefault();
+      const rect = e.currentTarget.getBoundingClientRect();
+      const { x, y } = parsePos(byId(candId)?.headshotPos);
+      posDrag = { candId, startX: e.clientX, startY: e.clientY, startPosX: x, startPosY: y, w: rect.width, h: rect.height, curX: x, curY: y };
+      document.addEventListener('pointermove', onRepositionMove);
+      document.addEventListener('pointerup', endReposition, { once: true });
+    }
+    function onRepositionMove(e) {
+      if (!posDrag) return;
+      const dx = e.clientX - posDrag.startX;
+      const dy = e.clientY - posDrag.startY;
+      // Dragging the photo right should reveal more of its left side, i.e. the
+      // focal point (object-position) moves left — hence the minus sign. w/h
+      // came from getBoundingClientRect on the (already transform:scale'd)
+      // element, so a screen-pixel drag maps to the right object-position delta
+      // without any extra scale correction here.
+      posDrag.curX = clamp(posDrag.startPosX - (dx / posDrag.w) * 100, 0, 100);
+      posDrag.curY = clamp(posDrag.startPosY - (dy / posDrag.h) * 100, 0, 100);
+      const img = document.getElementById('dr-photo-img');
+      if (img) img.style.objectPosition = `${posDrag.curX}% ${posDrag.curY}%`;
+    }
+    async function endReposition() {
+      document.removeEventListener('pointermove', onRepositionMove);
+      if (!posDrag) return;
+      const { candId, curX, curY } = posDrag;
+      posDrag = null;
+      const c = byId(candId); if (!c) return;
+      const pos = `${curX.toFixed(0)}% ${curY.toFixed(0)}%`;
+      if (pos === (c.headshotPos || '50% 50%')) return; // no actual drag — nothing to save
+      c.headshotPos = pos;
+      try {
+        await api.send('PUT', `/api/casting/candidates/${candId}`, { headshotPos: pos });
+        toast('Photo reframed.');
+      } catch (e) {
+        if (e.message === 'auth') return;
+        toast('Could not save the framing.', true);
+      }
+    }
+    // Zoom slider — live preview on every input tick, persisted once the user
+    // releases the slider (the 'change' event), same one-write-per-gesture
+    // pattern as the drag-to-reposition above.
+    function onZoomInput(e) {
+      const img = document.getElementById('dr-photo-img');
+      if (img) img.style.transform = `scale(${e.target.value})`;
+    }
+    async function onZoomChange(e, candId) {
+      const scale = clamp(parseFloat(e.target.value) || 1, 1, 3);
+      const c = byId(candId); if (!c) return;
+      if (scale === (c.headshotScale || 1)) return; // no actual change
+      c.headshotScale = scale;
+      try {
+        await api.send('PUT', `/api/casting/candidates/${candId}`, { headshotScale: scale });
+        toast('Photo reframed.');
+      } catch (e2) {
+        if (e2.message === 'auth') return;
+        toast('Could not save the framing.', true);
+      }
+    }
+
+    // ── tapes: self-serve upload of a candidate's take(s) ──
+    function pickTape(candId) {
+      const inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = 'video/*';
+      inp.onchange = () => { if (inp.files && inp.files[0]) uploadTape(candId, inp.files[0]); };
+      inp.click();
+    }
+    async function uploadTape(candId, file) {
+      const c = byId(candId); if (!c) return;
+      if (!file || !/^video\//.test(file.type || '')) { toast('Please choose a video file.', true); return; }
+      const label = (prompt('Label this take (optional — e.g. "Slate", "Scene 1"):') || '').trim();
+      toast('Uploading tape…');
+      try {
+        const r = await fetch(`/api/casting/candidates/${candId}/tape?label=${encodeURIComponent(label)}`, {
+          method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file,
+        });
+        if (r.status === 401) { toLogin(); return; }
+        if (!r.ok) throw new Error('http_' + r.status);
+        const m = await r.json();
+        c.tapes = c.tapes || []; c.tapes.push({ id: m.id, key: m.key, label: m.label || '', roleId: m.roleId || '', subjects: m.subjects || [{ id: c.id, name: c.name, number: c.number || '' }] });
+        if (!document.getElementById('dr-back').classList.contains('hidden')) openDrawer(candId);
+        render();
+        toast('Tape uploaded.');
+      } catch (e) { toast('Could not upload the tape.', true); }
+    }
+    async function deleteTape(mediaId, candId) {
+      const c = byId(candId); if (!c) return;
+      if (!confirm('Remove this tape?')) return;
+      try {
+        await api.send('DELETE', '/api/casting/media/' + mediaId);
+        c.tapes = (c.tapes || []).filter(t => t.id !== mediaId);
+        if (!document.getElementById('dr-back').classList.contains('hidden')) openDrawer(candId);
+        render();
+      } catch (e) { if (e.message === 'auth') return; toast('Could not remove the tape.', true); }
+    }
+    // Generic single-field save on a candidate (used by the Usage & fees placeholder).
+    async function setField(id, field, value) {
+      const c = byId(id); if (!c) return;
+      const v = (value || '').trim();
+      if (v === (c[field] || '')) return;
+      try { await api.send('PUT', '/api/casting/candidates/' + id, { [field]: v }); c[field] = v; }
+      catch (e) { if (e.message === 'auth') return; toast('Could not save.', true); }
+    }
+    async function setNumber(id, value) {
+      const c = byId(id); if (!c) return;
+      const v = value.trim();
+      if (v === (c.number || '')) return;
+      try {
+        await api.send('PUT', '/api/casting/candidates/' + id, { number: v });
+        c.number = v;
+        render();
+      } catch (e) {
+        if (e.message === 'auth') return;
+        alert('Could not save the number.');
+      }
+    }
+
+    // Boolean flags (minor / requested) — persisted, then re-render cards + drawer.
+    async function setBool(id, field, on) {
+      const c = byId(id); if (!c) return;
+      try {
+        await api.send('PUT', '/api/casting/candidates/' + id, { [field]: !!on });
+        c[field] = !!on;
+        render();
+        if (!document.getElementById('dr-back').classList.contains('hidden')) openDrawer(id);
+      } catch (e) { if (e.message === 'auth') return; toast('Could not save.', true); }
+    }
+
+    // Reload the board then re-open the drawer — used after tape role/subject edits,
+    // which change what appears on OTHER candidates too (a shared tape).
+    async function refreshDrawer(candId) { await loadBoard(); openDrawer(candId); }
+    // Which role a tape was the read for.
+    async function setTapeRole(mediaId, candId, roleId) {
+      try { await api.send('PUT', '/api/casting/media/' + mediaId, { roleId }); await refreshDrawer(candId); }
+      catch (e) { if (e.message !== 'auth') toast('Could not set the tape role.', true); }
+    }
+    // Add / remove a co-subject (a paired / chemistry read features more than one actor).
+    async function addTapeSubject(mediaId, candId, sel) {
+      const sid = sel.value; if (!sid) return;
+      try { await api.send('POST', '/api/casting/media/' + mediaId + '/subjects', { candidateId: sid }); await refreshDrawer(candId); }
+      catch (e) { if (e.message !== 'auth') toast('Could not add the co-subject.', true); }
+    }
+    async function removeTapeSubject(mediaId, candId, sid) {
+      try { await api.send('DELETE', '/api/casting/media/' + mediaId + '/subjects/' + sid); await refreshDrawer(candId); }
+      catch (e) { if (e.message !== 'auth') toast('Could not remove the co-subject.', true); }
+    }
+
+    // ── Session metadata (casting house, session/shoot/fitting dates, location) ──
+    let sessionEditing = false;
+    function toggleSessionEdit() { sessionEditing = !sessionEditing; render(); }
+    async function saveSession() {
+      const g = id => (document.getElementById(id)?.value || '').trim();
+      const body = { job: JOB, castingHouse: g('sess-house'), castingDate: g('sess-cdate'),
+        shootDates: g('sess-shoot'), fittingDate: g('sess-fit'), sessionLocation: g('sess-loc') };
+      try {
+        const r = await api.send('PUT', '/api/casting/project', body);
+        board.project = Object.assign(board.project || {}, r);
+        sessionEditing = false; render();
+        toast('Session details saved.');
+      } catch (e) { if (e.message === 'auth') return; toast('Could not save session details.', true); }
+    }
+    function sessionBar() {
+      const p = board.project || {};
+      const bits = [
+        ['Casting', p.castingHouse], ['Session', p.castingDate],
+        ['Shoot', (p.shootDates || '').split(',').map(s => s.trim()).filter(Boolean).join(' · ')],
+        ['Fitting', p.fittingDate], ['Location', p.sessionLocation],
+      ].filter(([, v]) => v);
+      if (sessionEditing) {
+        return `<div class="sess sess--edit">
+          <div class="sess__grid">
+            <label><span>Casting house / CD</span><input id="sess-house" value="${esc(p.castingHouse || '')}" placeholder="e.g. Steven Mann CDC"></label>
+            <label><span>Session date</span><input id="sess-cdate" value="${esc(p.castingDate || '')}" placeholder="e.g. 2019-03-20"></label>
+            <label><span>Shoot date(s)</span><input id="sess-shoot" value="${esc(p.shootDates || '')}" placeholder="comma-separated e.g. Mar 28, Mar 29"></label>
+            <label><span>Fitting date</span><input id="sess-fit" value="${esc(p.fittingDate || '')}" placeholder="e.g. 2019-03-27"></label>
+            <label class="sess__wide"><span>Session location</span><input id="sess-loc" value="${esc(p.sessionLocation || '')}" placeholder="e.g. 26 Logan Ave, Toronto"></label>
+          </div>
+          <div class="sess__actions"><button class="sess__save" onclick="saveSession()">Save</button><button class="sess__cancel" onclick="toggleSessionEdit()">Cancel</button></div>
+        </div>`;
+      }
+      const chips = bits.length
+        ? bits.map(([k, v]) => `<span class="sess__chip"><span class="sess__k">${k}</span>${esc(v)}</span>`).join('')
+        : `<span class="sess__empty">No session details yet</span>`;
+      return `<div class="sess"><div class="sess__chips">${chips}</div><button class="sess__edit" onclick="toggleSessionEdit()" title="Edit session details">✎ Session</button></div>`;
+    }
+
+    // ── CSV import ──────────────────────────────────────────────
+    // Target fields + a heuristic to auto-detect each from the CSV header row.
+    const IMPORT_FIELDS = [
+      { key:'name',       label:'Name *',       m: h => /name/.test(h) && !/agent|agency|role|char|user/.test(h) },
+      { key:'number',     label:'Number',       m: h => /number|slate|cast.*no|^#$|^no\.?$/.test(h) },
+      { key:'role',       label:'Role',         m: h => /^role$|character|casting role|part\b/.test(h) },
+      { key:'pronouns',   label:'Pronouns',     m: h => /pronoun/.test(h) },
+      { key:'email',      label:'Email',        m: h => /e-?mail/.test(h) && !/agent/.test(h) },
+      { key:'phone',      label:'Phone',        m: h => /(phone|mobile|cell)/.test(h) && !/agent/.test(h) },
+      { key:'agency',     label:'Agency',       m: h => /agency/.test(h) },
+      { key:'agent',      label:'Agent',        m: h => /agent/.test(h) && !/e-?mail|phone|mobile|cell|agency/.test(h) },
+      { key:'agentEmail', label:'Agent email',  m: h => /agent/.test(h) && /e-?mail/.test(h) },
+      { key:'agentPhone', label:'Agent phone',  m: h => /agent/.test(h) && /(phone|mobile|cell)/.test(h) },
+      { key:'height',     label:'Height',       m: h => /height/.test(h) },
+      { key:'weight',     label:'Weight',       m: h => /weight/.test(h) },
+      { key:'hair',       label:'Hair',         m: h => /hair/.test(h) },
+      { key:'eyes',       label:'Eyes',         m: h => /eye/.test(h) },
+      { key:'union',      label:'Union',        m: h => /union|actra|ubcp/.test(h) },
+      { key:'travel',     label:'Travel avail', m: h => /travel/.test(h) },
+      { key:'fitting',    label:'Fitting avail',m: h => /fitting/.test(h) },
+      { key:'shoot',      label:'Shoot avail',  m: h => /shoot/.test(h) },
+      { key:'note',       label:'Note',         m: h => /note|comment/.test(h) },
+    ];
+    let impHeaders = [], impRows = [], impMap = {};
+
+    // Minimal RFC-4180-ish CSV parser (quoted fields, escaped quotes, CRLF).
+    function parseCSV(text) {
+      const rows = []; let row = [], field = '', inQ = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (inQ) {
+          if (c === '"') { if (text[i+1] === '"') { field += '"'; i++; } else inQ = false; }
+          else field += c;
+        } else if (c === '"') inQ = true;
+        else if (c === ',') { row.push(field); field = ''; }
+        else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+        else if (c !== '\r') field += c;
+      }
+      if (field.length || row.length) { row.push(field); rows.push(row); }
+      return rows.filter(r => r.some(x => (x || '').trim() !== ''));
+    }
+
+    function openImport() {
+      document.getElementById('imp-step1').classList.remove('hidden');
+      document.getElementById('imp-step2').classList.add('hidden');
+      document.getElementById('imp-file').value = '';
+      document.getElementById('imp-err').textContent = '';
+      document.getElementById('imp-back').classList.remove('hidden');
+    }
+    function closeImport(e) {
+      if (e && e.target !== document.getElementById('imp-back')) return;
+      document.getElementById('imp-back').classList.add('hidden');
+    }
+    function onImportFile(e) {
+      const file = e.target.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const rows = parseCSV(reader.result);
+        if (rows.length < 2) { document.getElementById('imp-err').textContent = 'That CSV has no data rows.'; return; }
+        impHeaders = rows[0].map(h => (h || '').trim());
+        impRows = rows.slice(1);
+        impMap = {};
+        for (const f of IMPORT_FIELDS) impMap[f.key] = impHeaders.findIndex(h => f.m(h.toLowerCase()));
+        renderMapping();
+        document.getElementById('imp-step1').classList.add('hidden');
+        document.getElementById('imp-step2').classList.remove('hidden');
+      };
+      reader.readAsText(file);
+    }
+    function renderMapping() {
+      const opts = sel => `<option value="-1">— none —</option>` +
+        impHeaders.map((h, i) => `<option value="${i}" ${i===sel?'selected':''}>${esc(h)}</option>`).join('');
+      document.getElementById('imp-map').innerHTML = IMPORT_FIELDS.map(f => `
+        <div class="imp-row"><label>${esc(f.label)}</label>
+          <select onchange="impMap['${f.key}']=+this.value;updateImpPreview()">${opts(impMap[f.key])}</select>
+        </div>`).join('');
+      updateImpPreview();
+    }
+    function updateImpPreview() {
+      const ni = impMap['name'];
+      const el = document.getElementById('imp-preview');
+      const go = document.getElementById('imp-go');
+      if (ni < 0) { el.textContent = 'Map a Name column to continue.'; go.disabled = true; return; }
+      const names = impRows.map(r => (r[ni] || '').trim()).filter(Boolean);
+      go.disabled = names.length === 0;
+      el.textContent = names.length
+        ? `${names.length} candidate${names.length===1?'':'s'} ready — e.g. ${names.slice(0,3).join(', ')}${names.length>3?'…':''}`
+        : 'No named rows found.';
+    }
+    async function doImport() {
+      const ni = impMap['name']; if (ni < 0) return;
+      const cell = (r, key) => { const i = impMap[key]; return i >= 0 ? (r[i] || '').trim() : ''; };
+      const candidates = impRows.map(r => {
+        const name = (r[ni] || '').trim(); if (!name) return null;
+        return {
+          name, number: cell(r,'number'), role: cell(r,'role'), pronouns: cell(r,'pronouns'), email: cell(r,'email'), phone: cell(r,'phone'),
+          agency: cell(r,'agency'), agent: cell(r,'agent'), agentEmail: cell(r,'agentEmail'), agentPhone: cell(r,'agentPhone'),
+          height: cell(r,'height'), weight: cell(r,'weight'), hair: cell(r,'hair'), eyes: cell(r,'eyes'), union: cell(r,'union'),
+          avail: { travel: cell(r,'travel'), fitting: cell(r,'fitting'), shoot: cell(r,'shoot') },
+          note: cell(r,'note'), source: 'csv-import',
+        };
+      }).filter(Boolean);
+      const go = document.getElementById('imp-go');
+      go.disabled = true; go.textContent = 'Importing…';
+      try {
+        const res = await api.send('POST', '/api/casting/import', { job: JOB, candidates });
+        document.getElementById('imp-back').classList.add('hidden');
+        await loadBoard();
+      } catch (e) {
+        if (e.message === 'auth') return;
+        document.getElementById('imp-err').textContent = 'Import failed — try again.';
+        go.disabled = false; go.textContent = 'Import';
+      }
+    }
+
+    // ── review lightbox — Eric's scan flow: click a face → big photo → ←/→ to
+    // flip through faces fast → ⏎ drops into the tape → S shortlists → keep going.
+    // One overlay, two modes ('photo' | 'video'); arrows always land on the next
+    // face (scan rhythm beats staying in video). Nav order = the visible grid
+    // order (cands).
+    let lbCand = null, lbIdx = 0, lbMode = 'video', lbListIds = null;
+    // Scan order follows the view you opened from: Selects/Booking = the role-grouped
+    // contender order (so arrows walk the cast, not the whole general call);
+    // General Call = the grid order. Captured at open so it stays stable mid-scan.
+    function reviewListIds() {
+      if (activeTab === 'selects' || activeTab === 'booking') {
+        const seen = new Set(); const out = [];
+        for (const r of roles) {
+          const { primaries, backups } = roleContenders(r);
+          for (const c of primaries.concat(backups)) if (!seen.has(c.id)) { seen.add(c.id); out.push(c.id); }
+        }
+        if (out.length) return out;
+      }
+      return cands.map(c => c.id);
+    }
+    function lbIds() {
+      const ids = (lbListIds && lbListIds.length) ? lbListIds : cands.map(c => c.id);
+      return ids.indexOf(lbCand.id) >= 0 ? ids : cands.map(c => c.id);
+    }
+    function openReview(id, roleId) {
+      const c = byId(id); if (!c) return;
+      lbCand = c; lbIdx = 0; lbMode = 'photo';
+      // From a role bench: scan just that role's contenders (rendered order).
+      const r = roleId && roleById(roleId);
+      lbListIds = r ? (({ primaries, backups }) => primaries.concat(backups).map(x => x.id))(roleContenders(r)) : reviewListIds();
+      renderLightbox();
+      document.getElementById('lightbox').classList.remove('hidden');
+    }
+    function openVideo(id, startIdx) {
+      const c = byId(id); if (!c) return;
+      lbCand = c; lbIdx = startIdx || 0; lbMode = 'video'; lbListIds = reviewListIds();
+      renderLightbox();
+      document.getElementById('lightbox').classList.remove('hidden');
+    }
+    function setTake(i) { lbIdx = i; lbMode = 'video'; renderLightbox(); }
+    function lbNav(dir) {
+      if (!lbCand) return;
+      const ids = lbIds(); if (!ids.length) return;
+      const i = ids.indexOf(lbCand.id);
+      const next = byId(ids[(i + dir + ids.length) % ids.length]);
+      if (!next) return;
+      lbCand = next; lbIdx = 0; lbMode = 'photo'; // arrows = back to face scanning
+      renderLightbox();
+    }
+    function lbShortlistable(c) {
+      const pr = primaryAssignment(c);
+      return !pr || pr.status === 'submitted' || pr.status === 'shortlist';
+    }
+    function lbShortlisted(c) {
+      const pr = primaryAssignment(c);
+      return pr ? pr.status === 'shortlist' : !!c.generalShortlist;
+    }
+    async function lbShortlist() {
+      const c = lbCand; if (!c || !lbShortlistable(c)) return;
+      await (lbShortlisted(c) ? unshortlist(c.id) : doShortlist(c.id));
+      if (lbCand && lbCand.id === c.id) renderLightbox(); // refresh the chip
+    }
+    function lbCaption(c, extra) {
+      const pr = primaryAssignment(c);
+      const role = pr && roleById(pr.roleId) ? ` · ${esc(roleById(pr.roleId).name)}` : '';
+      const flags = `${c.requested ? '<span class="lb-flag lb-flag--req">REQ</span>' : ''}${c.minor ? '<span class="lb-flag lb-flag--minor">MINOR</span>' : ''}`;
+      const sl = lbShortlistable(c)
+        ? `<button class="lb-sl${lbShortlisted(c) ? ' on' : ''}" onclick="lbShortlist()">${lbShortlisted(c) ? '✓ Shortlisted' : 'Shortlist'}</button>`
+        : statusBadge(pr.status);
+      return `<div class="lb-cap">${esc(c.name)}${c.number ? ` · #${esc(c.number)}` : ''}${c.agency ? ` · ${esc(c.agency)}` : ''}${role}${extra || ''}${flags}${sl}</div>`;
+    }
+    function lbHints(c) {
+      const ids = lbIds();
+      const pos = ids.indexOf(c.id);
+      const tape = (c.tapes || []).length ? '<span><b>⏎</b> tape</span>' : '<span>no tape</span>';
+      const back = lbMode === 'video' ? '<span><b>↑</b> photo</span>' : '';
+      return `<div class="lb-hints"><span><b>← →</b> scan</span>${lbMode === 'photo' ? tape : back}<span><b>S</b> shortlist</span><span><b>esc</b> close</span><span>${pos + 1} / ${ids.length}</span></div>`;
+    }
+    function renderLightbox() {
+      const c = lbCand; if (!c) return;
+      const inner = document.getElementById('lb-inner');
+      const tapes = c.tapes || [];
+      if (lbMode === 'photo') {
+        const takesRow = tapes.length
+          ? `<div class="lb-takes">${tapes.map((tp, i) => `<button class="lb-take" onclick="setTake(${i})">▶ ${esc(tp.label || (tapes.length > 1 ? 'Take ' + (i + 1) : 'Tape'))}</button>`).join('')}</div>`
+          : '';
+        inner.innerHTML = `<div class="lb-photoframe" onclick="${tapes.length ? 'lbToVideo()' : ''}" title="${tapes.length ? 'Play tape (⏎)' : ''}">
+            <img src="${esc(photoUrl(c))}" alt="${esc(c.name)}" style="${esc(framingPosStyle(c))}">
+            ${tapes.length ? '<div class="lb-playover"><span>▶</span></div>' : ''}
+          </div>${lbCaption(c)}${takesRow}${lbHints(c)}`;
+        // preload the neighbours so arrow-scanning never waits on the network
+        const ids = lbIds(); const i = ids.indexOf(c.id);
+        [1, -1].forEach(d => { const n = byId(ids[(i + d + ids.length) % ids.length]); if (n) { const im = new Image(); im.src = photoUrl(n); } });
+        return;
+      }
+      if (!tapes.length) {
+        inner.innerHTML = `<div class="lb-frame"><div>▶</div><div>No casting tape uploaded yet</div></div>${lbCaption(c)}${lbHints(c)}`;
+        return;
+      }
+      const t = tapes[lbIdx] || tapes[0];
+      const label = t.label || ('Take ' + (lbIdx + 1));
+      const takes = tapes.length > 1
+        ? `<div class="lb-takes">${tapes.map((tp, i) => `<button class="lb-take${i === lbIdx ? ' on' : ''}" onclick="setTake(${i})">${esc(tp.label || ('Take ' + (i + 1)))}</button>`).join('')}</div>`
+        : '';
+      const others = (t.subjects || []).filter(s => s.id !== c.id);
+      const also = others.length ? `<span class="lb-also"> · with ${others.map(s => esc(s.name) + (s.number ? ` #${esc(s.number)}` : '')).join(', ')}</span>` : '';
+      const forRole = t.roleId ? (roleById(t.roleId) ? ` · ${esc(roleById(t.roleId).name)}` : '') : '';
+      inner.innerHTML = `<div class="lb-frame"><video controls autoplay playsinline src="/api/casting/media?key=${encodeURIComponent(t.key)}"></video></div>
+        ${lbCaption(c, ` — ${esc(label)}${forRole}${also}`)}${takes}${lbHints(c)}`;
+    }
+    function lbToVideo() { if ((lbCand.tapes || []).length) { lbMode = 'video'; renderLightbox(); } }
+    function lbToPhoto() { lbMode = 'photo'; renderLightbox(); }
+    function closeVideo(e) {
+      // Backdrop-only close: a click counts as "close" ONLY when it lands on the
+      // backdrop itself. Checking closest('.lb-inner') breaks when the clicked
+      // control (take pill, photo frame) re-renders the lightbox — the node is
+      // detached by the time the event bubbles here, closest() finds nothing, and
+      // the window closed instead of playing (Eric hit this on the photo's Tape pill).
+      if (e && e.target !== e.currentTarget && !(e.target.classList && e.target.classList.contains('lb-close'))) return;
+      const lb = document.getElementById('lightbox');
+      lb.classList.add('hidden');
+      lb.querySelector('video')?.pause();
+    }
+    document.addEventListener('keydown', (e) => {
+      if (document.getElementById('lightbox').classList.contains('hidden')) return;
+      const tag = (e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); lbNav(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); lbNav(1); }
+      else if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+        if (lbMode === 'photo') { e.preventDefault(); lbToVideo(); }
+      }
+      else if (e.key === 'ArrowUp') { if (lbMode === 'video') { e.preventDefault(); lbToPhoto(); } }
+      else if (e.key === 's' || e.key === 'S') { e.preventDefault(); lbShortlist(); }
+      else if (e.key === 'Escape') { closeVideo(); }
+    });
+
+    // ── init ──
+    if (!JOB) {
+      document.getElementById('cast-body').innerHTML = `<div class="load-err">No job specified. Open casting for a job (…/casting.html?job=&lt;job&gt;).</div>`;
+    } else {
+      loadBoard();
+    }
+  </script>
+</body>
+</html>
