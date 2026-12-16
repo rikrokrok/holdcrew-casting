@@ -93,6 +93,7 @@ function toCand(row) {
     tapes: [],                 // filled by the board from casting_media
     source: row.source || null,
     generalShortlist: !!row.general_shortlist_at,
+    generalShortlistAt: row.general_shortlist_at || '',   // when they were role-less shortlisted: keeps the order you picked them
     passed: !!row.passed_at,
   };
 }
@@ -547,6 +548,11 @@ router.put('/assignments', (req, res) => {
     db.prepare('INSERT INTO casting_assignments (id, project_id, tenant, candidate_id, role_id, status, ord) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run(id, cand.project_id, t, cid, rid, 'submitted', ord);
     status = pipeline.applyLegacyStatus(db, id, wanted || 'shortlist');
+    // A person shortlisted with no role keeps their place in line when a role is given: carry the
+    // role-less shortlist time into this role's Shortlist milestone instead of stamping "now".
+    if (cand.general_shortlist_at && ['shortlist'].includes(status)) {
+      db.prepare('UPDATE casting_assignments SET ms_shortlist = ? WHERE id = ? AND ms_shortlist IS NOT NULL').run(cand.general_shortlist_at, id);
+    }
   }
   res.json({ ok: true, candidateId: cid, roleId: rid, status });
 });

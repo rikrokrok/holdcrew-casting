@@ -725,6 +725,118 @@
       .role-head__name, .bk-sec__name { font-size: 22px; }
       .sel-row { padding: 10px; }
     }
+
+    /* ═══ Role cards (Selects): compact cards, drag to reorder, click to open ═══ */
+    .rc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; align-items: start; margin-bottom: 18px; }
+    .rc { position: relative; background: var(--card); border: 1px solid var(--card-line); border-radius: 10px; padding: 14px 14px 12px; cursor: grab;
+          box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 7px 14px -6px rgba(0,0,0,.95), 0 1px 3px rgba(0,0,0,.6);
+          transition: border-color .15s, background .15s, opacity .15s, transform .15s; user-select: none; }
+    .rc:hover { background: var(--card-hover); border-color: var(--card-line-hover); }
+    .rc.dragging { opacity: .35; }
+    .rc.drop-before::before, .rc.drop-after::after { content: ''; position: absolute; top: 0; bottom: 0; width: 3px; background: #fff; border-radius: 2px; }
+    .rc.drop-before::before { left: -9px; } .rc.drop-after::after { right: -9px; }
+    .rc__head { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+    .rc__titles { flex: 1; min-width: 0; }
+    .rc__key { font-family: var(--font-mono); font-size: 11px; color: #ddd; border: 1px solid var(--card-line-hover); border-radius: 5px; min-width: 20px; text-align: center; padding: 2px 5px; margin-top: 3px; }
+    .rc-details { margin-top: 1.4rem; } .rc-details > summary { cursor: pointer; font-family: var(--font-mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--subtle); padding: 8px 0; } .rc-details > summary span { color: var(--muted); margin-left: 6px; }
+    .tray-chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; } .tray-chip { background: var(--card); color: #ddd; border: 1px solid var(--card-line-hover); border-radius: 999px; font-family: var(--font-mono); font-size: 10px; padding: 4px 10px; cursor: pointer; } .tray-chip:hover { background: #eee; color: #000; } .tray-chip b { color: var(--subtle); margin-right: 4px; font-weight: 500; } .tray-chip:hover b { color: #444; }
+    .lb-roles { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 10px 0 2px; } .lb-role { font-family: var(--font-mono); font-size: 11px; color: #aaa; border: 1px solid #333; border-radius: 6px; padding: 4px 10px; background: transparent; cursor: pointer; } .lb-role b { color: #fff; margin-right: 6px; } .lb-role.on { background: #eee; color: #000; border-color: #eee; } .lb-role.on b { color: #000; } .lb-role.on.lock { background: #1c1c1c; color: #fff; border-color: #888; } .lb-role.on.lock b { color: #fff; }
+    .lb-flash { text-align: center; font-family: var(--font-mono); font-size: 11px; color: #ddd; min-height: 16px; margin-top: 6px; }
+    .rc__title { font-family: var(--font-display); font-size: 32px; line-height: 1; letter-spacing: .06em; color: #ececec; overflow-wrap: anywhere; }
+    .rc__char { margin-top: 4px; font-size: 12px; font-style: italic; color: var(--subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rc__grip { color: #555; font-size: 14px; letter-spacing: -2px; padding-top: 4px; }
+    .rc:hover .rc__grip { color: #aaa; }
+    .rc__faces { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0 10px; cursor: pointer; }
+    .rc__face { min-width: 0; }
+    .rc__ph { position: relative; width: 100%; aspect-ratio: 3 / 4; border-radius: 5px; overflow: hidden; background: #141414; border: 1px solid var(--card-line); }
+    .rc__ph img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; }
+    .rc__ph--empty { border-style: dashed; background: transparent; }
+    .rc__ph--sel { border-color: #bbb; }
+    .rc__nm { margin-top: 5px; font-size: 10.5px; line-height: 1.25; color: #bbb; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; min-height: 2.5em; }
+    .rc__nm--empty { color: #444; font-weight: 400; }
+    .rc__meta { font-family: var(--font-mono); font-size: 10px; letter-spacing: .04em; color: var(--subtle); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .rc__more { color: #ddd; border: 1px solid var(--card-line-hover); border-radius: 999px; padding: 1px 8px; }
+    .rc__x { margin-left: auto; }
+    /* opened: spans the row and shows the full list */
+    .rc--open { grid-column: 1 / -1; cursor: default; padding-bottom: 6px; background: #0c0c0c; }
+    .rc--open:hover { background: #0c0c0c; border-color: var(--card-line); }
+    .rc--open .rc__title { font-size: 34px; }
+    .rc__body { margin: 12px -4px 0; display: flex; flex-direction: column; gap: 10px; padding: 0 4px 8px; cursor: default; user-select: text; }
+    .rc__bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    .rc__add { background: transparent; color: var(--subtle); border: 1px solid var(--card-line); border-radius: 6px; font-family: var(--font-mono); font-size: 10px; padding: 6px 8px; max-width: 220px; }
+    .rc__add:hover { color: #fff; border-color: #888; }
+    .rc-hint { font-family: var(--font-mono); font-size: 10px; color: var(--muted); letter-spacing: .04em; margin: -4px 0 12px; }
+    @media (max-width: 600px) { .rc-grid { grid-template-columns: 1fr; gap: 10px; } .rc__title { font-size: 28px; } }
+
+    /* ═══ Role pane: the role on the right (full height), people to consider on the left ═══ */
+    #role-pane { position: fixed; inset: 0; z-index: 150; background: #0a0a0a; display: flex; flex-direction: column; animation: rpIn .18s ease-out; }
+    #role-pane.hidden { display: none; }
+    @keyframes rpIn { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+    .rp-top { display: flex; align-items: center; gap: 14px; padding: 12px 22px; border-bottom: 1px solid var(--border-inner); background: #0c0c0c; }
+    .rp-back { background: none; border: 1px solid var(--card-line); color: var(--subtle); border-radius: 6px; font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; padding: 7px 12px; cursor: pointer; }
+    .rp-back:hover { color: #fff; border-color: #888; }
+    .rp-job { font-family: var(--font-mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+    .rp-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(380px, 44%) 1fr; }
+    .rp-left { border-right: 1px solid var(--border-inner); display: flex; flex-direction: column; min-height: 0; background: #0c0c0c; }
+    .rp-right { overflow-y: auto; padding: 22px 28px 40px; min-height: 0; }
+    .rp-lh { padding: 16px 18px 10px; }
+    .rp-lh__t { font-family: var(--font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--subtle); margin-bottom: 10px; }
+    .rp-search { width: 100%; background: #141414; border: 1px solid var(--card-line); border-radius: 7px; color: #fff; font-family: var(--font-body); font-size: 14px; padding: 9px 12px; outline: none; }
+    .rp-search:focus { border-color: #777; }
+    .rp-seg { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+    .rp-chip { background: transparent; border: 1px solid var(--card-line); color: var(--subtle); border-radius: 999px; font-family: var(--font-mono); font-size: 10px; padding: 5px 11px; cursor: pointer; }
+    .rp-chip:hover { color: #fff; border-color: #888; }
+    .rp-chip.on { background: #eee; color: #000; border-color: #eee; }
+    .rp-chip em { font-style: normal; opacity: .6; margin-left: 5px; }
+    .rp-pool { flex: 1; overflow-y: auto; padding: 4px 14px 24px; display: flex; flex-direction: column; gap: 8px; }
+    .rp-p { display: flex; align-items: center; gap: 12px; padding: 8px 10px; background: var(--card); border: 1px solid var(--card-line); border-radius: 8px; cursor: grab; box-shadow: 0 1px 0 rgba(255,255,255,.05) inset, 0 4px 10px -6px rgba(0,0,0,.9); }
+    .rp-p:hover { background: var(--card-hover); border-color: var(--card-line-hover); }
+    .rp-p img { width: 42px; height: 56px; object-fit: cover; border-radius: 5px; flex-shrink: 0; cursor: pointer; -webkit-user-drag: none; }
+    .rp-p__m { flex: 1; min-width: 0; }
+    .rp-p__n { color: #fff; font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rp-p__s { color: var(--subtle); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .rp-p__tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+    .rp-tag { font-family: var(--font-mono); font-size: 9px; color: #bbb; border: 1px solid #333; border-radius: 4px; padding: 1px 6px; }
+    .rp-add { background: transparent; color: #ddd; border: 1px solid var(--card-line-hover); border-radius: 6px; font-family: var(--font-mono); font-size: 10px; letter-spacing: .05em; padding: 7px 11px; cursor: pointer; flex-shrink: 0; }
+    .rp-add:hover { background: #eee; color: #000; border-color: #eee; }
+    .rp-none { padding: 24px 8px; color: var(--muted); font-family: var(--font-mono); font-size: 11px; text-align: center; }
+    .rp-right.drop { outline: 2px dashed #888; outline-offset: -10px; }
+    .rp-title { font-family: var(--font-display); font-size: 64px; line-height: 1; letter-spacing: .06em; color: #ececec; display: flex; align-items: center; gap: 16px; }
+    .rp-title .rc__key { font-size: 14px; margin-top: 0; padding: 4px 9px; }
+    .rp-char { margin-top: 8px; font-size: 14px; font-style: italic; color: var(--subtle); }
+    .rp-meta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 16px 0 18px; font-family: var(--font-mono); font-size: 10px; letter-spacing: .05em; color: var(--subtle); }
+    .rp-list { display: flex; flex-direction: column; gap: 10px; }
+    .rp-rowwrap { position: relative; }
+    .rp-rowwrap .sel-row { padding-right: 56px; }
+    .rp-x { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--card-line); background: #141414; color: var(--subtle); cursor: pointer; font-size: 11px; line-height: 1; }
+    .rp-x:hover { color: #fff; border-color: #888; } .rp-x:disabled { opacity: .25; cursor: not-allowed; }
+    .rp-hint { font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-top: 18px; letter-spacing: .04em; }
+    @media (max-width: 900px) { .rp-cols { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .rp-right { order: -1; max-height: 55vh; padding: 16px; } .rp-left { border-right: 0; border-top: 1px solid var(--border-inner); } .rp-title { font-size: 44px; } }
+
+    /* pool = a wall of faces: photos ~4x the old thumbnails, names small underneath */
+    .rp-pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 12px; align-content: start; padding: 6px 16px 28px; }
+    .rp-p { display: block; padding: 0; background: var(--card); border-radius: 8px; overflow: hidden; position: relative; }
+    .rp-p__ph { position: relative; aspect-ratio: 3 / 4; background: #141414; }
+    .rp-p img { width: 100%; height: 100%; border-radius: 0; object-fit: cover; display: block; cursor: pointer; }
+    .rp-p__tape { position: absolute; left: 7px; bottom: 7px; font-family: var(--font-mono); font-size: 9px; color: #fff; background: rgba(0,0,0,.62); border: 1px solid rgba(255,255,255,.18); border-radius: 999px; padding: 2px 8px; pointer-events: none; }
+    .rp-add { position: absolute; right: 7px; bottom: 7px; background: rgba(0,0,0,.7); backdrop-filter: blur(2px); border-color: rgba(255,255,255,.3); }
+    .rp-p__m { padding: 8px 10px 10px; }
+    .rp-p__n { font-size: 13px; } .rp-p__s { font-size: 10.5px; }
+    @media (max-width: 900px) { .rp-pool { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); padding: 6px 12px 24px; } }
+
+    /* fixed: 4 columns, rows size to their content so no face is clipped */
+    .rp-pool { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 10px; padding: 6px 14px 28px; }
+    .rp-p { overflow: visible; height: auto; }
+    .rp-p__ph { aspect-ratio: auto; height: 0; padding-top: 133.33%; border-radius: 8px 8px 0 0; overflow: hidden; }
+    .rp-p img { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .rp-p__m { padding: 7px 8px 9px; } .rp-p__n { font-size: 12.5px; } .rp-p__s { font-size: 10px; }
+    .rp-cols { grid-template-columns: minmax(420px, 52%) 1fr; }
+    @media (max-width: 900px) { .rp-cols { grid-template-columns: 1fr; } .rp-pool { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 6px 10px 24px; } }
+
+    .rp-roles { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .rp-rchip { background: transparent; border: 1px solid var(--card-line); color: var(--subtle); border-radius: 6px; font-family: var(--font-mono); font-size: 10px; padding: 6px 10px; cursor: pointer; }
+    .rp-rchip b { color: #888; margin-right: 6px; font-weight: 500; } .rp-rchip:hover { color: #fff; border-color: #888; }
+    .rp-rchip.on { background: #eee; color: #000; border-color: #eee; } .rp-rchip.on b { color: #444; }
   </style>
 </head>
 <body>
@@ -816,6 +928,7 @@
   </div>
 
   <!-- review lightbox (face scan + tapes) -->
+  <div id="role-pane" class="hidden"></div>
   <div class="lightbox hidden" id="lightbox" onclick="closeVideo(event)">
     <button class="lb-close" onclick="closeVideo()">&times;</button>
     <button class="lb-arrow lb-arrow--prev" onclick="event.stopPropagation();lbNav(-1)" title="Previous (←)">‹</button>
@@ -936,22 +1049,25 @@
       }
     }
 
-    let activeTab = ['general', 'selects', 'booking'].includes(params.get('tab')) ? params.get('tab') : 'general';
+    let activeTab = ['general', 'roles', 'selects', 'booking'].includes(params.get('tab')) ? params.get('tab') : 'general';
     function setTab(t) { activeTab = t; render(); }
 
     function render() {
       const el = document.getElementById('cast-body');
       const assignedCount = cands.reduce((n, c) => n + (Object.values(c.assignments || {}).some(onSelects) ? 1 : 0), 0);
       const bookingCount = cands.reduce((n, c) => n + Object.values(c.assignments || {}).filter(onSelects).length, 0);
-      const body = activeTab === 'general' ? generalView() : activeTab === 'booking' ? bookingView() : selectsView();
+      const body = activeTab === 'general' ? generalView() : activeTab === 'booking' ? bookingView() : activeTab === 'roles' ? rolesView() : selectsView();
+      const reccoCount = cands.reduce((n, c) => n + (Object.values(c.assignments || {}).some(st => onSelects(st) && STATUS[st] && STATUS[st].order <= 4) ? 1 : 0), 0);
       el.innerHTML = `
         ${sessionBar()}
         <div class="tabs">
           <button class="tab ${activeTab==='general'?'on':''}" onclick="setTab('general')">General Call<span class="tab__n">${cands.length}</span></button>
-          <button class="tab ${activeTab==='selects'?'on':''}" onclick="setTab('selects')">Selects<span class="tab__n">${assignedCount}</span></button>
+          <button class="tab ${activeTab==='roles'?'on':''}" onclick="setTab('roles')">Roles<span class="tab__n">${assignedCount}</span></button>
+          <button class="tab ${activeTab==='selects'?'on':''}" onclick="setTab('selects')">Selects<span class="tab__n">${reccoCount}</span></button>
           <button class="tab ${activeTab==='booking'?'on':''}" onclick="setTab('booking')">Booking<span class="tab__n">${bookingCount}</span></button>
         </div>
         <div id="tab-body">${body}</div>`;
+      if (openRoleId && !document.getElementById('role-pane').classList.contains('hidden')) paintRolePane(false);
     }
 
     // ── GENERAL CALL ──
@@ -1081,24 +1197,35 @@
 
     // ── SELECTS (role-based) ──
     const collapsedRoles = new Set();
-    function selectsView() {
-      const pills = roles.map(r => {
-        const n = roleContenders(r).all.length;
-        return `<button class="role-pill" onclick="openRoleBench('${r.id}')" title="See everyone shortlisted for ${esc(r.name)}"><b>${esc(r.name)}</b> · ${esc(r.character || '')}<span class="rp-n">${n}</span></button>`;
-      }).join('');
+    function rolesView() {
       let html = `<div class="roles-bar">
         <span class="roles-bar__label">Roles</span>
-        ${pills}
         <button class="add-role-btn" onclick="addRole()">+ Add role</button>
         <button class="add-role-btn" onclick="openAddCandidate()">+ Add candidate</button>
         <button class="add-role-btn danger" onclick="deleteBoard()">Delete board</button>
       </div>`;
-      if (!roles.length) return html + `<div class="cast-empty"><p>Add a role to start building selects.</p></div>`;
+      if (!roles.length) return html + `<div class="cast-empty"><p>Add a role to start building the shortlist.</p></div>`;
       html += generalCallSection();
-      html += roles.map(roleSection).join('');
-      html += combosSection();
-      html += pagesSection();
+      html += `<div class="rc-hint">Drag a role card to reorder. The number in the corner is its hotkey in review mode. Click a card to open it.</div><div class="rc-grid" id="rc-grid">${roles.map(roleCard).join('')}</div>`;
       return html;
+    }
+    // SELECTS = the internal debate: who is still in the running per role (Recco and beyond),
+    // plus the combination sketchpad. Client pages are a side feature, collapsed at the bottom.
+    function selectsView() {
+      if (!roles.length) return `<div class="cast-empty"><p>Add a role on the Roles tab first.</p></div>`;
+      const keep = (c, r) => { const st = c.assignments[r.id]; return STATUS[st] && STATUS[st].order <= 4; };
+      const secs = roles.map(r => {
+        const { primaries, backups } = roleContenders(r);
+        const pri = primaries.filter(c => keep(c, r)), bak = backups.filter(c => keep(c, r));
+        const rows = (pri.length || bak.length)
+          ? pri.map(c => selRow(c, r.id)).join('') + (bak.length ? `<div class="role-subhead">Backups <span class="role-subhead__n">${bak.length}</span></div>` + bak.map(c => selRow(c, r.id)).join('') : '')
+          : `<div class="role-empty">Nobody at Recco yet. Tick Recco on someone from the Roles tab.</div>`;
+        const collapsed = collapsedRoles.has('s:' + r.id);
+        return `<div class="role-sec ${collapsed ? 'collapsed' : ''}">
+          <div class="role-head" onclick="toggleRole('s:${r.id}')"><span class="role-head__chev">▾</span><span class="role-head__name">${esc(r.name)}</span><span class="role-head__char">${esc(r.character || '')}</span><span class="role-head__count">${pri.length + bak.length} in the running</span></div>
+          <div class="role-body">${rows}</div></div>`;
+      }).join('');
+      return `<div class="rc-hint">Internal. Who is still in the running for each role.</div>${secs}${combosSection()}<details class="rc-details"><summary>Client pages <span>${pages.length}</span></summary>${pagesSection()}</details>`;
     }
 
     // ── CLIENT PAGES: curated, named lookbooks — a passive tokenized link the
@@ -1390,11 +1517,177 @@
     // roleContenders is the ONE source of that grouping/order — roleSection renders
     // it and the review lightbox scans it, so arrows always match the visible order.
     function roleContenders(r) {
-      const byStatus = (a, b) => (STATUS[a.assignments[r.id]].order - STATUS[b.assignments[r.id]].order) || a.name.localeCompare(b.name);
+      const byStatus = (a, b) => (STATUS[a.assignments[r.id]].order - STATUS[b.assignments[r.id]].order) || shortlistedAt(a, r.id).localeCompare(shortlistedAt(b, r.id)) || a.name.localeCompare(b.name);
       const all = cands.filter(c => c.assignments && r.id in c.assignments && onSelects(c.assignments[r.id]));
       const isBackup = c => pipeFor(c, r.id).rank === 'backup';
       return { all, primaries: all.filter(c => !isBackup(c)).sort(byStatus), backups: all.filter(isBackup).sort(byStatus) };
     }
+    // ── ROLE CARDS (Selects): small card per role — 4 faces, big title, 4 names. Click opens it
+    // (full list below, same rows as before); drag a card to reorder the roles (saved as role.ord).
+    let openRoleId = null;
+    // Role hotkeys in review mode: 1-9, 0 = roles 1-10; shift+1-9, shift+0 = roles 11-20.
+    function keyLabel(i) { return i < 0 || i > 19 ? '' : i < 9 ? String(i + 1) : i === 9 ? '0' : '⇧' + (i === 19 ? '0' : String(i - 9)); }
+    function keyToRoleIndex(e) {
+      const m = /^(Digit|Numpad)(\d)$/.exec(e.code || ''); if (!m) return -1;
+      if (m[1] === 'Numpad' && e.shiftKey) return -1;
+      const d = Number(m[2]); return (d === 0 ? 9 : d - 1) + (e.shiftKey ? 10 : 0);
+    }
+    const shortlistedAt = (c, rid) => ((c.pipeline && c.pipeline[rid] && c.pipeline[rid].ms && c.pipeline[rid].ms.shortlist) || c.generalShortlistAt || '');
+    function shortName(n) { return String(n || '').trim(); }
+    function roleCard(r) {
+      const { all, primaries, backups } = roleContenders(r);
+      const open = false;
+      const nSel = all.filter(c => ['select','booked'].includes(c.assignments[r.id])).length;
+      const shown = primaries.concat(backups).slice(0, 4), extra = Math.max(0, all.length - 4);
+      const head = `<div class="rc__head" onclick="toggleRoleCard('${r.id}')">
+          <span class="rc__grip" title="Drag to reorder">⋮⋮</span><span class="rc__key" title="Hotkey in review mode">${keyLabel(roles.indexOf(r))}</span>
+          <div class="rc__titles"><div class="rc__title">${esc(r.name)}</div>${r.character ? `<div class="rc__char">${esc(r.character)}</div>` : ''}</div>
+        </div>`;
+      if (!open) {
+        const faces = [0,1,2,3].map(i => {
+          const c = shown[i];
+          return c
+            ? `<div class="rc__face"><div class="rc__ph ${['select','booked'].includes(c.assignments[r.id]) ? 'rc__ph--sel' : ''}"><img src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy" draggable="false" style="${esc(framingPosStyle(c))}"></div><div class="rc__nm">${esc(shortName(c.name))}</div></div>`
+            : `<div class="rc__face"><div class="rc__ph rc__ph--empty"></div><div class="rc__nm rc__nm--empty">${i === 0 && !all.length ? 'No one yet' : '&nbsp;'}</div></div>`;
+        }).join('');
+        return `<div class="rc" draggable="true" data-id="${r.id}" ondragstart="rcDragStart(event,'${r.id}')" ondragover="rcDragOver(event,'${r.id}')" ondragleave="rcDragLeave(event)" ondrop="rcDrop(event,'${r.id}')" ondragend="rcDragEnd()">
+          ${head}
+          <div class="rc__faces" onclick="toggleRoleCard('${r.id}')">${faces}</div>
+          <div class="rc__meta"><span>${all.length} in contention${nSel ? ` · ${nSel} select` : ''}</span>${extra ? `<span class="rc__more">+${extra} more</span>` : ''}</div>
+        </div>`;
+      }
+      const rows = all.length
+        ? primaries.map(c => selRow(c, r.id)).join('')
+          + (backups.length ? `<div class="role-subhead">Backups <span class="role-subhead__n">${backups.length}</span></div>` + backups.map(c => selRow(c, r.id)).join('') : '')
+        : `<div class="role-empty">No one shortlisted yet. Add someone below, or shortlist actors from the General Call.</div>`;
+      const addable = cands.filter(c => !c.passed && !(c.assignments && r.id in c.assignments && onSelects(c.assignments[r.id])));
+      return `<div class="rc rc--open" data-id="${r.id}">
+          ${head}
+          <div class="rc__bar">
+            <span class="rc__meta">${all.length} in contention${nSel ? ` · ${nSel} select` : ''}${backups.length ? ` · ${backups.length} backup` : ''}</span>
+            <select class="rc__add" onchange="assignFromGeneral(this.value,'${r.id}')"><option value="">+ Add someone…</option>${addable.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
+            ${nSel ? `<a class="role-present" onclick="presentRole('${r.id}')">Present to client →</a>` : ''}
+            <button class="role-del rc__x" title="Delete this role" onclick="deleteRole('${r.id}')">✕</button>
+          </div>
+          <div class="rc__body">${rows}</div>
+        </div>`;
+    }
+    function toggleRoleCard(id) { openRolePane(id); }
+    let rcDragId = null, rcOver = null;
+    function rcDragStart(e, id) { rcDragId = id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); setTimeout(() => e.target.classList && e.target.classList.add('dragging'), 0); }
+    function rcClear() { document.querySelectorAll('.rc.drop-before,.rc.drop-after').forEach(n => n.classList.remove('drop-before', 'drop-after')); }
+    function rcDragOver(e, id) {
+      if (!rcDragId || rcDragId === id) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+      const el = e.currentTarget, b = el.getBoundingClientRect();
+      const stacked = getComputedStyle(document.getElementById('rc-grid')).gridTemplateColumns.split(' ').length === 1;
+      const after = stacked ? (e.clientY > b.top + b.height / 2) : (e.clientX > b.left + b.width / 2);
+      rcClear(); el.classList.add(after ? 'drop-after' : 'drop-before'); rcOver = { id, after };
+    }
+    function rcDragLeave(e) { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('drop-before', 'drop-after'); }
+    function rcDragEnd() { rcDragId = null; rcOver = null; rcClear(); document.querySelectorAll('.rc.dragging').forEach(n => n.classList.remove('dragging')); }
+    async function rcDrop(e, id) {
+      e.preventDefault();
+      const from = rcDragId, over = rcOver; rcDragEnd();
+      if (!from || from === id || !over) return;
+      const before = roles.map(r => r.id);
+      const order = before.filter(x => x !== from);
+      let at = order.indexOf(id); if (over.after) at++;
+      order.splice(at, 0, from);
+      if (order.join() === before.join()) return;
+      const byRole = Object.fromEntries(roles.map(r => [r.id, r]));
+      const old = roles.map(r => r.ord);
+      order.forEach((rid, i) => { byRole[rid].ord = i; });
+      roles = order.map(rid => byRole[rid]);
+      render();
+      try {
+        await Promise.all(roles.map(r => api.send('PUT', `/api/casting/roles/${r.id}`, { ord: r.ord })));
+      } catch (err) {
+        if (err.message === 'auth') return;
+        toast('Could not save the new order.', true); await loadBoard();
+      }
+    }
+    // ── ROLE PANE: the role full-height on the right, people to consider on the left.
+    // Left = the pool (search + filters); click "+ Add" or drag a person onto the role to shortlist them for it.
+    let rpSeg = 'everyone', rpQ = '', rpDragCand = null;   // filters persist while you flip between roles
+    function openRolePane(id) { openRoleId = id; paintRolePane(true); }
+    function rpSwitch(id) { openRoleId = id; paintRolePane(true); }
+    function closeRolePane() { openRoleId = null; const el = document.getElementById('role-pane'); el.classList.add('hidden'); el.innerHTML = ''; }
+    const onRoleList = c => (c.assignments && c.assignments[openRoleId] && onSelects(c.assignments[openRoleId]));
+    function rpPool() {
+      const r = roleById(openRoleId);
+      const base = cands.filter(c => !c.passed && !onRoleList(c));
+      const q = rpQ.trim().toLowerCase();
+      const hasAny = c => Object.values(c.assignments || {}).some(onSelects);
+      const seg = {
+        forrole: base.filter(c => c.assignments && openRoleId in c.assignments),
+        general: base.filter(c => !hasAny(c)),
+        others: base.filter(c => hasAny(c)),
+        everyone: base,
+      };
+      let list = seg[rpSeg] || [];
+      if (rpSeg === 'everyone') list = list.slice().sort((a, b) => ((openRoleId in (b.assignments || {})) - (openRoleId in (a.assignments || {}))));   // stable: submitted-for-this-role first
+      if (q) list = list.filter(c => (c.name + ' ' + (c.agency || '')).toLowerCase().includes(q));
+      return { r, list, counts: { forrole: seg.forrole.length, general: seg.general.length, others: seg.others.length, everyone: seg.everyone.length } };
+    }
+    function rpPoolRow(c) {
+      const tags = Object.keys(c.assignments || {}).filter(k => onSelects(c.assignments[k])).map(k => `<span class="rp-tag">${esc((roleById(k) || {}).name || '')}</span>`).join('');
+      const nt = (c.tapes || []).length;
+      return `<div class="rp-p" draggable="true" ondragstart="rpDragStart(event,'${c.id}')" ondragend="rpDragEnd()">
+        <div class="rp-p__ph"><img src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy" style="${esc(framingPosStyle(c))}" onclick="rpReview('${c.id}')">
+          ${nt ? `<span class="rp-p__tape">▶ ${nt > 1 ? nt + ' tapes' : 'tape'}</span>` : ''}<button class="rp-add" onclick="rpAdd('${c.id}')">+ Add</button></div>
+        <div class="rp-p__m"><div class="rp-p__n">${esc(c.name)}</div><div class="rp-p__s">${esc(c.agency || '')}</div>${tags ? `<div class="rp-p__tags">${tags}</div>` : ''}</div>
+      </div>`;
+    }
+    function paintRolePane(full) {
+      const r = roleById(openRoleId); const el = document.getElementById('role-pane');
+      if (!r) { closeRolePane(); return; }
+      const { primaries, backups, all } = roleContenders(r);
+      const nSel = all.filter(c => ['select', 'booked'].includes(c.assignments[r.id])).length;
+      const row = c => `<div class="rp-rowwrap">${selRow(c, r.id)}<button class="rp-x" title="${c.assignments[r.id] === 'shortlist' ? 'Take off this role' : 'Already past shortlist. Change it in the drawer.'}" ${c.assignments[r.id] === 'shortlist' ? '' : 'disabled'} onclick="rpRemove('${c.id}')">✕</button></div>`;
+      const right = `<div class="rp-title">${esc(r.name)}<span class="rc__key">${keyLabel(roles.indexOf(r))}</span></div>${r.character ? `<div class="rp-char">${esc(r.character)}</div>` : ''}
+        <div class="rp-meta"><span>${all.length} in contention${nSel ? ` · ${nSel} select` : ''}${backups.length ? ` · ${backups.length} backup` : ''}</span>${nSel ? `<a class="role-present" onclick="presentRole('${r.id}')">Present to client →</a>` : ''}<button class="role-del" title="Delete this role" onclick="deleteRole('${r.id}')">✕</button></div>
+        <div class="rp-list" id="rp-list">${all.length ? primaries.map(row).join('') + (backups.length ? `<div class="role-subhead">Backups <span class="role-subhead__n">${backups.length}</span></div>` + backups.map(row).join('') : '') : `<div class="role-empty">Nobody yet. Add people from the left, or drag them here.</div>`}</div>
+        <div class="rp-hint">Drag a person from the left onto this side, or tap + Add. People are listed by stage, then in the order you shortlisted them.</div>`;
+      if (full) {
+        el.innerHTML = `<div class="rp-top"><button class="rp-back" onclick="closeRolePane()">← Roles</button><span class="rp-job">${esc((board && board.project && board.project.title) || JOB)}</span><div class="rp-roles">${roles.map((x, i) => `<button class="rp-rchip ${x.id === r.id ? 'on' : ''}" onclick="rpSwitch('${x.id}')"><b>${keyLabel(i)}</b>${esc(x.name)}</button>`).join('')}</div></div>
+          <div class="rp-cols"><div class="rp-left"><div class="rp-lh"><div class="rp-lh__t">Consider for ${esc(r.name)}</div>
+            <input class="rp-search" id="rp-q" placeholder="Search name or agency" value="${esc(rpQ)}" oninput="rpQ=this.value;paintRolePool()">
+            <div class="rp-seg" id="rp-seg"></div></div><div class="rp-pool" id="rp-pool"></div></div>
+            <div class="rp-right" id="rp-right" ondragover="rpOver(event)" ondragleave="rpLeave(event)" ondrop="rpDrop(event)"></div></div>`;
+        el.classList.remove('hidden');
+      }
+      document.getElementById('rp-right').innerHTML = right;
+      paintRolePool();
+    }
+    function paintRolePool() {
+      const { list, counts } = rpPool();
+      const chip = (k, label) => `<button class="rp-chip ${rpSeg === k ? 'on' : ''}" onclick="rpSeg='${k}';paintRolePool()">${label}<em>${counts[k]}</em></button>`;
+      document.getElementById('rp-seg').innerHTML = chip('everyone', 'Everyone') + chip('forrole', 'Submitted for this role') + chip('general', 'General Call') + chip('others', 'On other roles');
+      document.getElementById('rp-pool').innerHTML = list.length ? list.map(rpPoolRow).join('') : `<div class="rp-none">${rpQ ? 'No one matches that search.' : 'Nobody here.'}</div>`;
+    }
+    function rpReview(id) { openReview(id); lbListIds = rpPool().list.map(x => x.id); }   // arrows scan the pool as filtered
+    async function rpAdd(candId) {
+      const c = byId(candId), r = roleById(openRoleId); if (!c || !r) return;
+      try {
+        const res = await api.send('PUT', '/api/casting/assignments', { candidateId: candId, roleId: r.id, status: 'shortlist' });
+        c.assignments = c.assignments || {}; c.assignments[r.id] = (res && res.status) || 'shortlist';
+        toast(`${c.name} → ${r.name}`); render();
+      } catch (e) { if (e.message !== 'auth') toast('Could not add them.', true); }
+    }
+    async function rpRemove(candId) {
+      const c = byId(candId), r = roleById(openRoleId); if (!c || !r || c.assignments[r.id] !== 'shortlist') return;
+      try {
+        const res = await api.send('PUT', '/api/casting/assignments', { candidateId: candId, roleId: r.id, status: 'submitted' });
+        c.assignments[r.id] = (res && res.status) || 'submitted';
+        toast(`${c.name} off ${r.name}`); render();
+      } catch (e) { if (e.message !== 'auth') toast('Could not remove them.', true); }
+    }
+    function rpDragStart(e, id) { rpDragCand = id; e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('text/plain', id); }
+    function rpDragEnd() { rpDragCand = null; const x = document.getElementById('rp-right'); if (x) x.classList.remove('drop'); }
+    function rpOver(e) { if (!rpDragCand) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; e.currentTarget.classList.add('drop'); }
+    function rpLeave(e) { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('drop'); }
+    function rpDrop(e) { e.preventDefault(); const id = rpDragCand; rpDragEnd(); if (id) rpAdd(id); }
     function roleSection(r) {
       const { all, primaries, backups } = roleContenders(r);
       const collapsed = collapsedRoles.has(r.id);
@@ -1444,7 +1737,8 @@
     function generalCallSection() {
       const waiting = cands.filter(c =>
         c.generalShortlist && !c.passed &&
-        !Object.values(c.assignments || {}).some(onSelects));
+        !Object.values(c.assignments || {}).some(onSelects))
+        .sort((a, b) => (a.generalShortlistAt || '').localeCompare(b.generalShortlistAt || '') || a.name.localeCompare(b.name));
       if (!waiting.length) return '';
       const rows = waiting.map(c => `<div class="sel-row" onclick="openDrawer('${c.id}')">
         <img class="sel-thumb" src="${esc(photoUrl(c))}" alt="${esc(c.name)}" loading="lazy"
@@ -1457,18 +1751,14 @@
             : '<span class="vchip vchip--none">No tape</span>'}</div>
         </div>
         <div class="sel-status">
-          <select class="gc-role" onclick="event.stopPropagation()"
-                  onchange="assignFromGeneral('${c.id}', this.value)">
-            <option value="">Pick a role…</option>
-            ${roles.map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('')}
-          </select>
+          <div class="tray-chips">${roles.map((r, i) => `<button class="tray-chip" onclick="event.stopPropagation();assignFromGeneral('${c.id}','${r.id}')"><b>${keyLabel(i)}</b>${esc(r.name)}</button>`).join('')}</div>
         </div>
       </div>`).join('');
       return `<div class="role-sec">
         <div class="role-head" onclick="toggleRole('__general__')">
           <span class="role-head__chev">▾</span>
-          <span class="role-head__name">General Call</span>
-          <span class="role-head__char">shortlisted, role not picked yet</span>
+          <span class="role-head__name">Needs a role</span>
+          <span class="role-head__char">shortlisted, in the order you picked them</span>
           <span class="role-head__count">${waiting.length} waiting</span>
         </div>
         <div class="role-body">${rows}</div>
@@ -2561,14 +2851,33 @@
       const sl = lbShortlistable(c)
         ? `<button class="lb-sl${lbShortlisted(c) ? ' on' : ''}" onclick="lbShortlist()">${lbShortlisted(c) ? '✓ Shortlisted' : 'Shortlist'}</button>`
         : statusBadge(pr.status);
-      return `<div class="lb-cap">${esc(c.name)}${c.number ? ` · #${esc(c.number)}` : ''}${c.agency ? ` · ${esc(c.agency)}` : ''}${role}${extra || ''}${flags}${sl}</div>`;
+      const chips = roles.map((r, i) => {
+        const st = (c.assignments || {})[r.id], on = !!st && onSelects(st), lock = on && st !== 'shortlist';
+        return `<button class="lb-role${on ? ' on' : ''}${lock ? ' lock' : ''}" onclick="lbRoleToggle('${r.id}')" title="${lock ? STATUS[st].label + ' (change in the drawer)' : ''}"><b>${keyLabel(i)}</b>${esc(r.name)}${lock ? ' · ' + STATUS[st].label : ''}</button>`;
+      }).join('');
+      return `<div class="lb-cap">${esc(c.name)}${c.number ? ` · #${esc(c.number)}` : ''}${c.agency ? ` · ${esc(c.agency)}` : ''}${role}${extra || ''}${flags}${sl}</div>${roles.length ? `<div class="lb-roles">${chips}</div><div class="lb-flash">${esc(lbFlash)}</div>` : ''}`;
+    }
+    let lbFlash = '', lbFlashT = null;
+    async function lbRoleToggle(roleId) {
+      const c = lbCand, r = roleById(roleId); if (!c || !r) return;
+      const st = (c.assignments || {})[roleId];
+      const say = m => { lbFlash = m; clearTimeout(lbFlashT); lbFlashT = setTimeout(() => { lbFlash = ''; if (lbCand) renderLightbox(); }, 1800); };
+      if (st && onSelects(st) && st !== 'shortlist') { say(`Already ${STATUS[st].label} in ${r.name}. Change it in the drawer.`); renderLightbox(); return; }
+      const next = st === 'shortlist' ? 'submitted' : 'shortlist';
+      try {
+        const res = await api.send('PUT', '/api/casting/assignments', { candidateId: c.id, roleId, status: next });
+        c.assignments = c.assignments || {}; c.assignments[roleId] = (res && res.status) || next;
+        say(next === 'shortlist' ? `${c.name} → ${r.name}` : `${c.name} out of ${r.name}`);
+        if (lbCand && lbCand.id === c.id) renderLightbox();
+        render();
+      } catch (e) { if (e.message !== 'auth') say('Could not save that.'); }
     }
     function lbHints(c) {
       const ids = lbIds();
       const pos = ids.indexOf(c.id);
       const tape = (c.tapes || []).length ? '<span><b>⏎</b> tape</span>' : '<span>no tape</span>';
       const back = lbMode === 'video' ? '<span><b>↑</b> photo</span>' : '';
-      return `<div class="lb-hints"><span><b>← →</b> scan</span>${lbMode === 'photo' ? tape : back}<span><b>S</b> shortlist</span><span><b>esc</b> close</span><span>${pos + 1} / ${ids.length}</span></div>`;
+      return `<div class="lb-hints"><span><b>← →</b> scan</span>${lbMode === 'photo' ? tape : back}<span><b>S</b> shortlist</span>${roles.length ? '<span><b>1-9</b> role</span>' : ''}<span><b>esc</b> close</span><span>${pos + 1} / ${ids.length}</span></div>`;
     }
     function renderLightbox() {
       const c = lbCand; if (!c) return;
@@ -2616,6 +2925,10 @@
       lb.querySelector('video')?.pause();
     }
     document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && openRoleId && document.getElementById('lightbox').classList.contains('hidden') && !document.querySelector('.modal-back:not(.hidden)')) {
+        if (e.target.id === 'rp-q' && e.target.value) { e.target.value = ''; rpQ = ''; paintRolePool(); return; }   // first Esc clears the search
+        if (!(e.target.tagName || '').match(/INPUT|TEXTAREA|SELECT/i) || e.target.id === 'rp-q') { closeRolePane(); return; }
+      }
       if (document.getElementById('lightbox').classList.contains('hidden')) return;
       const tag = (e.target.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) return;
@@ -2627,6 +2940,7 @@
       }
       else if (e.key === 'ArrowUp') { if (lbMode === 'video') { e.preventDefault(); lbToPhoto(); } }
       else if (e.key === 's' || e.key === 'S') { e.preventDefault(); lbShortlist(); }
+      else if (keyToRoleIndex(e) >= 0) { const r = roles[keyToRoleIndex(e)]; if (r) { e.preventDefault(); lbRoleToggle(r.id); } }
       else if (e.key === 'Escape') { closeVideo(); }
     });
 
